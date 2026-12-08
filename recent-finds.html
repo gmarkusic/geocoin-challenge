@@ -176,6 +176,26 @@
       border: 1px solid var(--border-color);
     }
 
+    .pgc-btn {
+      background: #334155;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 5px 11px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .pgc-btn:hover {
+      background: #475569;
+      border-color: var(--accent);
+    }
+
     .finds-grid {
       display: grid;
       grid-template-columns: 1fr;
@@ -321,7 +341,6 @@
           group.years.push(row.target_year);
         }
 
-        // Prefer non-empty values if the first row had blanks
         if (group.finds_recent_1 === '' && row.finds_recent_1 !== '') group.finds_recent_1 = row.finds_recent_1;
         if (group.finds_recent_2 === '' && row.finds_recent_2 !== '') group.finds_recent_2 = row.finds_recent_2;
         if (group.finds_recent_3 === '' && row.finds_recent_3 !== '') group.finds_recent_3 = row.finds_recent_3;
@@ -411,6 +430,14 @@
       input.focus();
     }
 
+    function openProjectGCForPerson(personKey) {
+      const group = peopleGroups.find(g => g.personKey === personKey);
+      if (!group || !group.person_name) return;
+      const username = encodeURIComponent(group.person_name);
+      const url = `https://project-gc.com/ProfileStats/${username}`;
+      window.open(url, '_blank', 'width=1200,height=900,resizable=yes,scrollbars=yes');
+    }
+
     function getDomSafeKey(personKey) {
       return encodeURIComponent(personKey);
     }
@@ -469,6 +496,13 @@
               <div class="badges-wrap">
                 <span class="year-pill">Years: ${escapeHtml(yearsText)}</span>
                 <span class="rows-pill">${g.entryIds.length} row(s)</span>
+                <button
+                  type="button"
+                  class="pgc-btn"
+                  onclick="openProjectGCForPerson('${escapeHtml(g.personKey)}')"
+                >
+                  🔗 Open Project-GC ↗
+                </button>
               </div>
             </div>
 
