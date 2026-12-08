@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Geocoin Challenge - Coin Distribution</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg-color: #0f172a;
+      --card-bg: #1e293b;
+      --border-color: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 16px;
+      background: var(--bg-color);
+      color: var(--text-main);
+      font-size: 16px;
+    }
+
+    h2 {
+      text-align: center;
+      color: var(--accent);
+      margin: 8px 0 6px 0;
+      font-size: 1.75rem;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-bottom: 20px;
+    }
+
+    .panel {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 18px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+    }
+
+    .selector-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-group label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .input-with-clear {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    input[type="text"],
+    select {
+      width: 100%;
+      background: var(--bg-color);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-size: 0.95rem;
+      outline: none;
+      color-scheme: dark;
+    }
+
+    input[type="text"] {
+      padding-right: 36px;
+    }
+
+    input[type="text"]:focus,
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    select option {
+      background: #0f172a;
+      color: #f8fafc;
+    }
+
+    .clear-btn {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.15rem;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .clear-btn.visible {
+      display: inline-flex;
+    }
+
+    .clear-btn:hover {
+      background: rgba(148, 163, 184, 0.18);
+      color: var(--text-main);
+    }
+
+    .participant-summary-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+    }
+
+    .participant-title {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .badges-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+
+    .badge.complete {
+      background: var(--success);
+      color: #0f172a;
+    }
+
+    .badge.incomplete {
+      background: var(--border-color);
+      color: var(--text-muted);
+    }
+
+    .badge.coin-yes {
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+
+    .badge.coin-no {
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--text-muted);
+      border: 1px solid var(--border-color);
+    }
+
+    .meta-line {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .goals-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .goal-box {
+      background: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .goal-box.done {
+      border-color: var(--success);
+      background: rgba(34, 197, 94, 0.06);
+    }
+
+    .goal-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .goal-name {
+      font-weight: 700;
+      font-size: 0.98rem;
+      margin-bottom: 6px;
+      color: var(--text-main);
+    }
+
+    .goal-box.done .goal-name {
+      color: #4ade80;
+    }
+
+    .goal-stats {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .progress-track {
+      height: 8px;
+      background: var(--border-color);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.3s ease;
+    }
+
+    .goal-box.done .progress-fill {
+      background: var(--success);
+    }
+
+    .coin-action-box {
+      background: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      accent-color: var(--success);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .warning-note {
+      font-size: 0.85rem;
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: none;
+    }
+
+    .warning-note.visible {
+      display: block;
+    }
+
+    .actions-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .save-btn {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      padding: 11px 20px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    .save-btn:hover:not(:disabled) {
+      opacity: 0.92;
+    }
+
+    .save-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .status-msg {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .status-msg.ok { color: #4ade80; }
+    .status-msg.err { color: #f87171; }
+
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 32px 12px;
+    }
+
+    @media (min-width: 640px) {
+      body { padding: 24px; }
+      .selector-grid { grid-template-columns: 150px 1fr 1.3fr; }
+      .goals-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (min-width: 1024px) {
+      .goals-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+  <h2>Geocoin Challenge - Coin Distribution</h2>
+  <div class="subtitle">Verify goal completion and record whether a participant has received their coin</div>
+
+  <section class="panel">
+    <div class="selector-grid">
+      <div class="field-group">
+        <label for="yearSelect">Challenge Year</label>
+        <select id="yearSelect" onchange="handleYearChange()"></select>
+      </div>
+
+      <div class="field-group">
+        <label for="nameFilterInput">Type to Filter Participant</label>
+        <div class="input-with-clear">
+          <input
+            type="text"
+            id="nameFilterInput"
+            placeholder="Type a name..."
+            oninput="handleNameFilterInput()"
+            onkeydown="if (event.key === 'Escape') clearNameFilter();"
+          >
+          <button
+            type="button"
+            class="clear-btn"
+            id="clearNameBtn"
+            aria-label="Clear name filter"
+            onclick="clearNameFilter()"
+          >&times;</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="participantSelect">Select Participant</label>
+        <select id="participantSelect" onchange="handleParticipantSelectChange()">
+          <option value="">Loading participants...</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="detailPanel">
+    <div class="empty-state">Loading participant records...</div>
+  </section>
+
+  <script>
+    const SUPABASE_URL = 'https://jnhchkwndzpsteisjsia.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const CURRENT_YEAR = new Date().getFullYear();
+    let allParticipants = [];
+    let selectedYear = CURRENT_YEAR;
+    let selectedEntryId = null;
+    let isSaving = false;
+
+    function isGoalDone(current, target) {
+      const c = Number(current) || 0;
+      const t = Number(target) || 0;
+      return t > 0 && c >= t;
+    }
+
+    async function loadParticipants() {
+      const [viewRes, entriesRes] = await Promise.all([
+        db.from('v_live_scoreboard').select('*').order('person_name', { ascending: true }),
+        db.from('challenge_entries').select('id, coin_received, coin_received_at')
+      ]);
+
+      if (viewRes.error) {
+        console.error('Error loading v_live_scoreboard:', viewRes.error);
+        document.getElementById('detailPanel').innerHTML = `<div class="empty-state">Error loading participants.</div>`;
+        return;
+      }
+
+      const coinMap = new Map();
+      if (!entriesRes.error && Array.isArray(entriesRes.data)) {
+        entriesRes.data.forEach(row => {
+          coinMap.set(String(row.id), {
+            coin_received: Boolean(row.coin_received),
+            coin_received_at: row.coin_received_at || null
+          });
+        });
+      }
+
+      allParticipants = (viewRes.data || []).map(p => {
+        const entryCoin = coinMap.get(String(p.id));
+        return {
+          ...p,
+          coin_received: entryCoin ? entryCoin.coin_received : Boolean(p.coin_received),
+          coin_received_at: entryCoin ? entryCoin.coin_received_at : (p.coin_received_at || null)
+        };
+      });
+
+      populateYearSelect();
+      refreshParticipantDropdown();
+    }
+
+    function populateYearSelect() {
+      const yearSelect = document.getElementById('yearSelect');
+      const yearsSet = new Set([CURRENT_YEAR]);
+      allParticipants.forEach(p => {
+        if (p.target_year != null) {
+          yearsSet.add(Number(p.target_year));
+        }
+      });
+
+      const sortedYears = Array.from(yearsSet).sort((a, b) => b - a);
+      if (!sortedYears.includes(Number(selectedYear))) {
+        selectedYear = sortedYears.includes(CURRENT_YEAR) ? CURRENT_YEAR : sortedYears[0];
+      }
+
+      yearSelect.innerHTML = sortedYears
+        .map(yr => `<option value="${yr}">${yr}${yr === CURRENT_YEAR ? ' (Current)' : ''}</option>`)
+        .join('');
+      yearSelect.value = String(selectedYear);
+    }
+
+    function handleYearChange() {
+      selectedYear = Number(document.getElementById('yearSelect').value);
+      selectedEntryId = null;
+      refreshParticipantDropdown();
+    }
+
+    function handleNameFilterInput() {
+      const input = document.getElementById('nameFilterInput');
+      document.getElementById('clearNameBtn').classList.toggle('visible', input.value.length > 0);
+      refreshParticipantDropdown();
+    }
+
+    function clearNameFilter() {
+      const input = document.getElementById('nameFilterInput');
+      input.value = '';
+      document.getElementById('clearNameBtn').classList.remove('visible');
+      refreshParticipantDropdown();
+      input.focus();
+    }
+
+    function refreshParticipantDropdown() {
+      const selectEl = document.getElementById('participantSelect');
+      const query = document.getElementById('nameFilterInput').value.trim().toLowerCase();
+
+      const matching = allParticipants.filter(p => {
+        const sameYear = Number(p.target_year) === Number(selectedYear);
+        const matchesName = !query || String(p.person_name || '').toLowerCase().includes(query);
+        return sameYear && matchesName;
+      });
+
+      if (matching.length === 0) {
+        selectEl.innerHTML = `<option value="">No participants found for ${selectedYear}</option>`;
+        selectedEntryId = null;
+        renderParticipantDetail(null);
+        return;
+      }
+
+      if (!matching.some(p => String(p.id) === String(selectedEntryId))) {
+        selectedEntryId = matching[0].id;
+      }
+
+      selectEl.innerHTML = matching
+        .map(p => {
+          const doneTag = p.is_complete ? '✓ Complete' : `${p.goals_completed_count || 0}/4`;
+          const coinTag = p.coin_received ? ' [Coin Given]' : '';
+          return `<option value="${escapeHtml(String(p.id))}">${escapeHtml(p.person_name)} — ${doneTag}${escapeHtml(coinTag)}</option>`;
+        })
+        .join('');
+
+      selectEl.value = String(selectedEntryId);
+      const currentPerson = matching.find(p => String(p.id) === String(selectedEntryId)) || matching[0];
+      renderParticipantDetail(currentPerson);
+    }
+
+    function handleParticipantSelectChange() {
+      const val = document.getElementById('participantSelect').value;
+      selectedEntryId = val || null;
+      const person = allParticipants.find(p => String(p.id) === String(selectedEntryId)) || null;
+      renderParticipantDetail(person);
+    }
+
+    function renderParticipantDetail(p) {
+      const panel = document.getElementById('detailPanel');
+      if (!p) {
+        panel.innerHTML = `<div class="empty-state">Select a participant to view goal progress and record coin receipt.</div>`;
+        return;
+      }
+
+      const goals = [
+        { label: 'Size/Type Goal', name: p.size_name, current: p.current_count_size || 0, target: p.size_target_value || 0, start: p.start_count_size || 0 },
+        { label: 'D/T Goal', name: p.dt_name, current: p.current_count_dt || 0, target: p.dt_target_value || 0, start: p.start_count_dt || 0 },
+        { label: 'Timing Goal', name: p.timing_name, current: p.current_count_timing || 0, target: p.timing_target_value || 0, start: p.start_count_timing || 0 },
+        { label: 'Attribute Goal', name: p.attr_name, current: p.current_count_attr || 0, target: p.attr_target_value || 0, start: p.start_count_attr || 0 }
+      ];
+
+      const goalsHtml = goals.map(g => {
+        const netProg = Math.max(0, g.current - g.start);
+        const netTgt = Math.max(1, g.target - g.start);
+        const pct = Math.min(100, Math.round((netProg / netTgt) * 100));
+        const done = isGoalDone(g.current, g.target);
+
+        return `
+          <div class="goal-box ${done ? 'done' : ''}">
+            <div class="goal-head">
+              <span>${g.label}</span>
+              <span>${done ? '✓ Done' : `${pct}%`}</span>
+            </div>
+            <div class="goal-name">${escapeHtml(g.name || 'N/A')}</div>
+            <div class="goal-stats">
+              <span>Start: ${g.start}</span>
+              <span>Cur: ${g.current}</span>
+              <span>Tgt: ${Math.round(g.target)}</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width: ${pct}%;"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const receivedDateText = p.coin_received && p.coin_received_at
+        ? `Recorded: ${new Date(p.coin_received_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`
+        : 'Not yet recorded';
+
+      const goalNotCompleteWarning = !p.is_complete
+        ? `This participant currently shows ${p.goals_completed_count || 0}/4 goals completed for ${p.target_year}. You can still override or confirm below if needed.`
+        : '';
+
+      panel.innerHTML = `
+        <div class="participant-summary-top">
+          <div class="participant-title">${escapeHtml(p.person_name)} (${p.target_year})</div>
+          <div class="badges-row">
+            <span class="badge ${p.is_complete ? 'complete' : 'incomplete'}">
+              ${p.is_complete ? `✓ Goal Complete (${p.goals_completed_count}/4)` : `In Progress (${p.goals_completed_count || 0}/4)`}
+            </span>
+            <span class="badge ${p.coin_received ? 'coin-yes' : 'coin-no'}">
+              ${p.coin_received ? 'Coin Received' : 'Coin Not Received'}
+            </span>
+          </div>
+        </div>
+
+        <div class="meta-line">
+          <span>Multiplier: ${p.is_red_ball ? '10x (Red Ball)' : `${p.effective_multiplier || 1}x`}</span>
+          <span>${receivedDateText}</span>
+        </div>
+
+        <div class="goals-grid">${goalsHtml}</div>
+
+        <div class="coin-action-box">
+          <div class="warning-note ${goalNotCompleteWarning ? 'visible' : ''}">${escapeHtml(goalNotCompleteWarning)}</div>
+
+          <label class="checkbox-label">
+            <input
+              type="checkbox"
+              id="coinReceivedCheckbox"
+              ${p.coin_received ? 'checked' : ''}
+            >
+            <span>Participant has completed their ${p.target_year} goal and received their coin</span>
+          </label>
+
+          <div class="actions-row">
+            <button type="button" class="save-btn" id="saveCoinBtn" onclick="saveCoinStatus('${escapeHtml(String(p.id))}')">
+              Save Coin Status
+            </button>
+            <span class="status-msg" id="saveStatusMsg"></span>
+          </div>
+        </div>
+      `;
+    }
+
+    async function saveCoinStatus(entryId) {
+      if (isSaving || !entryId) return;
+      isSaving = true;
+
+      const checkbox = document.getElementById('coinReceivedCheckbox');
+      const saveBtn = document.getElementById('saveCoinBtn');
+      const msgEl = document.getElementById('saveStatusMsg');
+      const checked = Boolean(checkbox && checkbox.checked);
+
+      saveBtn.disabled = true;
+      msgEl.className = 'status-msg';
+      msgEl.textContent = 'Saving...';
+
+      const payload = {
+        coin_received: checked,
+        coin_received_at: checked ? new Date().toISOString() : null
+      };
+
+      const { error } = await db
+        .from('challenge_entries')
+        .update(payload)
+        .eq('id', entryId);
+
+      isSaving = false;
+      saveBtn.disabled = false;
+
+      if (error) {
+        console.error('Error updating coin_received:', error);
+        msgEl.className = 'status-msg err';
+        msgEl.textContent = `Save failed: ${error.message}`;
+        return;
+      }
+
+      allParticipants = allParticipants.map(item =>
+        String(item.id) === String(entryId)
+          ? { ...item, coin_received: checked, coin_received_at: payload.coin_received_at }
+          : item
+      );
+
+      refreshParticipantDropdown();
+      const updatedMsgEl = document.getElementById('saveStatusMsg');
+      if (updatedMsgEl) {
+        updatedMsgEl.className = 'status-msg ok';
+        updatedMsgEl.textContent = checked ? 'Saved: Coin marked as received.' : 'Saved: Coin marked as not received.';
+      }
+    }
+
+    function escapeHtml(str) {
+      if (str == null) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    db.channel('public:challenge_entries_coin_payout')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'challenge_entries' }, () => {
+        if (!isSaving) loadParticipants();
+      })
+      .subscribe();
+
+    loadParticipants();
+  </script>
+</body>
+</html>
