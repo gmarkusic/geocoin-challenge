@@ -22,7 +22,7 @@
 
     body {
       font-family: system-ui, -apple-system, sans-serif;
-      max-width: 1150px;
+      max-width: 980px;
       margin: 0 auto;
       padding: 16px;
       background: var(--bg-color);
@@ -44,16 +44,34 @@
       margin-bottom: 18px;
     }
 
-    .toolbar {
+    .panel {
       background: var(--card-bg);
       border: 1px solid var(--border-color);
       border-radius: 10px;
-      padding: 14px;
+      padding: 16px;
       margin-bottom: 16px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.25);
+    }
+
+    .selector-grid {
       display: grid;
       grid-template-columns: 1fr;
       gap: 12px;
-      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.25);
+      align-items: end;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-group label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
     }
 
     .search-wrap {
@@ -65,6 +83,7 @@
     input[type="text"],
     input[type="number"],
     select {
+      width: 100%;
       background: var(--bg-color);
       border: 1px solid var(--border-color);
       color: var(--text-main);
@@ -76,13 +95,12 @@
     }
 
     input[type="text"] {
-      width: 100%;
       padding-right: 34px;
     }
 
     input[type="number"] {
-      width: 100%;
       text-align: right;
+      font-size: 1.05rem;
     }
 
     input:focus,
@@ -114,21 +132,58 @@
     .clear-btn.visible { display: inline-flex; }
     .clear-btn:hover { background: rgba(148, 163, 184, 0.18); color: var(--text-main); }
 
-    .entries-list {
+    .nav-row {
       display: flex;
-      flex-direction: column;
-      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-color);
+      flex-wrap: wrap;
+    }
+
+    .nav-buttons {
+      display: flex;
+      gap: 8px;
+    }
+
+    .nav-btn {
+      background: #334155;
+      color: var(--text-main);
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .nav-btn:hover:not(:disabled) {
+      background: #475569;
+      border-color: var(--accent);
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .counter-text {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 600;
     }
 
     .entry-card {
       background: var(--card-bg);
       border: 1px solid var(--border-color);
       border-radius: 10px;
-      padding: 14px 16px;
+      padding: 18px;
       box-shadow: 0 4px 6px rgba(0, 0, 0, 0.25);
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 16px;
     }
 
     .entry-card.dirty {
@@ -140,11 +195,13 @@
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-color);
     }
 
     .person-label {
-      font-size: 1.15rem;
+      font-size: 1.35rem;
       font-weight: 700;
       color: var(--accent);
     }
@@ -159,7 +216,7 @@
     .year-pill {
       font-size: 0.78rem;
       font-weight: 700;
-      padding: 4px 10px;
+      padding: 5px 10px;
       border-radius: 999px;
       background: rgba(56, 189, 248, 0.15);
       color: var(--accent);
@@ -169,7 +226,7 @@
     .rows-pill {
       font-size: 0.75rem;
       font-weight: 700;
-      padding: 4px 10px;
+      padding: 5px 10px;
       border-radius: 999px;
       background: rgba(148, 163, 184, 0.14);
       color: var(--text-muted);
@@ -180,14 +237,14 @@
       background: #334155;
       color: #f8fafc;
       border: 1px solid #475569;
-      border-radius: 6px;
-      padding: 5px 11px;
-      font-size: 0.8rem;
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-size: 0.85rem;
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       transition: background 0.15s, border-color 0.15s;
     }
 
@@ -199,25 +256,37 @@
     .finds-grid {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 10px;
-      align-items: end;
+      gap: 14px;
     }
 
     .find-field {
+      background: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 6px;
     }
 
     .find-field label {
-      font-size: 0.75rem;
+      font-size: 0.78rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: var(--text-muted);
     }
 
-    .row-actions {
+    .actions-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-top: 4px;
+    }
+
+    .btn-group {
       display: flex;
       align-items: center;
       gap: 10px;
@@ -229,18 +298,23 @@
       color: #0f172a;
       border: none;
       border-radius: 8px;
-      padding: 10px 16px;
-      font-size: 0.9rem;
+      padding: 11px 18px;
+      font-size: 0.95rem;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
+    }
+
+    .save-btn.secondary {
+      background: var(--success);
+      color: #0f172a;
     }
 
     .save-btn:hover:not(:disabled) { opacity: 0.9; }
     .save-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .status-text {
-      font-size: 0.85rem;
+      font-size: 0.9rem;
       font-weight: 600;
     }
 
@@ -259,40 +333,63 @@
 
     @media (min-width: 640px) {
       body { padding: 24px; }
-      .toolbar { grid-template-columns: 1fr 200px; }
-      .finds-grid { grid-template-columns: repeat(3, 1fr) auto; }
+      .selector-grid { grid-template-columns: 1fr 1.4fr 160px; }
+      .finds-grid { grid-template-columns: repeat(3, 1fr); }
     }
   </style>
 </head>
 <body>
 
   <h2>Participant Recent 3-Year Finds</h2>
-  <div class="subtitle">Review and update finds_recent_1, finds_recent_2, and finds_recent_3 across all rows for each participant</div>
+  <div class="subtitle">Select a participant to review and update finds_recent_1, finds_recent_2, and finds_recent_3 across all their rows</div>
 
-  <section class="toolbar">
-    <div class="search-wrap">
-      <input
-        type="text"
-        id="searchInput"
-        placeholder="Search participant name..."
-        oninput="handleSearchInput()"
-        onkeydown="if (event.key === 'Escape') clearSearch();"
-      >
-      <button
-        type="button"
-        class="clear-btn"
-        id="clearSearchBtn"
-        aria-label="Clear search"
-        onclick="clearSearch()"
-      >&times;</button>
+  <section class="panel">
+    <div class="selector-grid">
+      <div class="field-group">
+        <label for="searchInput">Filter by Name</label>
+        <div class="search-wrap">
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="Type a name..."
+            oninput="handleSearchInput()"
+            onkeydown="if (event.key === 'Escape') clearSearch();"
+          >
+          <button
+            type="button"
+            class="clear-btn"
+            id="clearSearchBtn"
+            aria-label="Clear search"
+            onclick="clearSearch()"
+          >&times;</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="participantSelect">Select Participant</label>
+        <select id="participantSelect" onchange="handleParticipantSelectChange()">
+          <option value="">Loading participants...</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label for="yearFilter">Filter by Year</label>
+        <select id="yearFilter" onchange="refreshSelectorAndRender()">
+          <option value="">All Years</option>
+        </select>
+      </div>
     </div>
 
-    <select id="yearFilter" onchange="renderPeople()">
-      <option value="">All Years</option>
-    </select>
+    <div class="nav-row">
+      <div class="nav-buttons">
+        <button type="button" class="nav-btn" id="prevBtn" onclick="stepParticipant(-1)">⬅️ Previous</button>
+        <button type="button" class="nav-btn" id="nextBtn" onclick="stepParticipant(1)">Next ➡️</button>
+      </div>
+      <span class="counter-text" id="participantCounter">Loading...</span>
+    </div>
   </section>
 
-  <div id="entriesContainer" class="entries-list">
+  <div id="activeParticipantContainer">
     <div class="empty-state">Loading participant finds...</div>
   </div>
 
@@ -303,7 +400,9 @@
 
     let entries = [];
     let peopleGroups = [];
-    let savingPersonKeys = new Set();
+    let filteredPeople = [];
+    let selectedPersonKey = '';
+    let isSaving = false;
 
     function normalizeIntOrNull(rawVal) {
       if (rawVal === '' || rawVal === null || rawVal === undefined) return null;
@@ -368,7 +467,7 @@
 
       if (entriesRes.error) {
         console.error('Error loading challenge_entries:', entriesRes.error);
-        document.getElementById('entriesContainer').innerHTML =
+        document.getElementById('activeParticipantContainer').innerHTML =
           `<div class="empty-state">Error loading recent finds: ${escapeHtml(entriesRes.error.message)}</div>`;
         return;
       }
@@ -397,7 +496,7 @@
 
       buildPeopleGroups();
       populateYearFilter();
-      renderPeople();
+      refreshSelectorAndRender();
     }
 
     function populateYearFilter() {
@@ -419,39 +518,105 @@
     function handleSearchInput() {
       const input = document.getElementById('searchInput');
       document.getElementById('clearSearchBtn').classList.toggle('visible', input.value.length > 0);
-      renderPeople();
+      refreshSelectorAndRender();
     }
 
     function clearSearch() {
       const input = document.getElementById('searchInput');
       input.value = '';
       document.getElementById('clearSearchBtn').classList.remove('visible');
-      renderPeople();
+      refreshSelectorAndRender();
       input.focus();
     }
 
-    function openProjectGCForPerson(personKey) {
-      const group = peopleGroups.find(g => g.personKey === personKey);
+    function refreshSelectorAndRender() {
+      const selectEl = document.getElementById('participantSelect');
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const yearVal = document.getElementById('yearFilter').value;
+
+      filteredPeople = peopleGroups.filter(g => {
+        const matchesName = !query || String(g.person_name || '').toLowerCase().includes(query);
+        const matchesYear = !yearVal || g.years.some(y => String(y) === yearVal);
+        return matchesName && matchesYear;
+      });
+
+      if (filteredPeople.length === 0) {
+        selectEl.innerHTML = `<option value="">No participants found</option>`;
+        selectedPersonKey = '';
+        updateNavControls();
+        renderActiveParticipant();
+        return;
+      }
+
+      if (!filteredPeople.some(g => g.personKey === selectedPersonKey)) {
+        selectedPersonKey = filteredPeople[0].personKey;
+      }
+
+      selectEl.innerHTML = filteredPeople
+        .map(g => {
+          const yearsText = g.years.length > 0 ? g.years.join(', ') : 'N/A';
+          return `<option value="${escapeHtml(g.personKey)}">${escapeHtml(g.person_name)} (${escapeHtml(yearsText)})</option>`;
+        })
+        .join('');
+
+      selectEl.value = selectedPersonKey;
+      updateNavControls();
+      renderActiveParticipant();
+    }
+
+    function handleParticipantSelectChange() {
+      selectedPersonKey = document.getElementById('participantSelect').value || '';
+      updateNavControls();
+      renderActiveParticipant();
+    }
+
+    function stepParticipant(delta) {
+      if (filteredPeople.length === 0) return;
+      const idx = filteredPeople.findIndex(g => g.personKey === selectedPersonKey);
+      const nextIdx = idx === -1 ? 0 : idx + delta;
+      if (nextIdx < 0 || nextIdx >= filteredPeople.length) return;
+
+      selectedPersonKey = filteredPeople[nextIdx].personKey;
+      document.getElementById('participantSelect').value = selectedPersonKey;
+      updateNavControls();
+      renderActiveParticipant();
+    }
+
+    function updateNavControls() {
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const counterEl = document.getElementById('participantCounter');
+
+      if (filteredPeople.length === 0) {
+        prevBtn.disabled = true;
+        nextBtn.disabled = true;
+        counterEl.textContent = '0 participants';
+        return;
+      }
+
+      const idx = Math.max(0, filteredPeople.findIndex(g => g.personKey === selectedPersonKey));
+      prevBtn.disabled = idx <= 0;
+      nextBtn.disabled = idx >= filteredPeople.length - 1;
+      counterEl.textContent = `Participant ${idx + 1} of ${filteredPeople.length}`;
+    }
+
+    function openProjectGC() {
+      const group = filteredPeople.find(g => g.personKey === selectedPersonKey);
       if (!group || !group.person_name) return;
       const username = encodeURIComponent(group.person_name);
       const url = `https://project-gc.com/ProfileStats/${username}`;
       window.open(url, '_blank', 'width=1200,height=900,resizable=yes,scrollbars=yes');
     }
 
-    function getDomSafeKey(personKey) {
-      return encodeURIComponent(personKey);
-    }
-
-    function checkPersonDirty(personKey) {
-      const group = peopleGroups.find(g => g.personKey === personKey);
-      const safeKey = getDomSafeKey(personKey);
-      const card = document.querySelector(`.entry-card[data-person-key="${CSS.escape(personKey)}"]`);
-      const statusEl = document.getElementById(`status_${safeKey}`);
+    function checkActiveDirty() {
+      const group = filteredPeople.find(g => g.personKey === selectedPersonKey);
+      const card = document.getElementById('activeCard');
+      const statusEl = document.getElementById('statusMsg');
       if (!group || !card || !statusEl) return;
 
-      const v1 = normalizeIntOrNull(document.getElementById(`f1_${safeKey}`)?.value);
-      const v2 = normalizeIntOrNull(document.getElementById(`f2_${safeKey}`)?.value);
-      const v3 = normalizeIntOrNull(document.getElementById(`f3_${safeKey}`)?.value);
+      const v1 = normalizeIntOrNull(document.getElementById('f1_input')?.value);
+      const v2 = normalizeIntOrNull(document.getElementById('f2_input')?.value);
+      const v3 = normalizeIntOrNull(document.getElementById('f3_input')?.value);
 
       const isDirty =
         v1 !== normalizeIntOrNull(group.finds_recent_1) ||
@@ -468,119 +633,119 @@
       }
     }
 
-    function renderPeople() {
-      const container = document.getElementById('entriesContainer');
-      const query = document.getElementById('searchInput').value.trim().toLowerCase();
-      const yearVal = document.getElementById('yearFilter').value;
+    function renderActiveParticipant() {
+      const container = document.getElementById('activeParticipantContainer');
+      const group = filteredPeople.find(g => g.personKey === selectedPersonKey);
 
-      const filtered = peopleGroups.filter(g => {
-        const matchesName = !query || String(g.person_name || '').toLowerCase().includes(query);
-        const matchesYear = !yearVal || g.years.some(y => String(y) === yearVal);
-        return matchesName && matchesYear;
-      });
-
-      if (filtered.length === 0) {
-        container.innerHTML = `<div class="empty-state">No participants match the current filter.</div>`;
+      if (!group) {
+        container.innerHTML = `<div class="empty-state">No participant selected. Adjust your filter or choose a participant above.</div>`;
         return;
       }
 
-      container.innerHTML = filtered.map(g => {
-        const safeKey = getDomSafeKey(g.personKey);
-        const isSaving = savingPersonKeys.has(g.personKey);
-        const yearsText = g.years.length > 0 ? g.years.join(', ') : 'N/A';
+      const yearsText = group.years.length > 0 ? group.years.join(', ') : 'N/A';
+      const hasNext = filteredPeople.findIndex(g => g.personKey === selectedPersonKey) < filteredPeople.length - 1;
 
-        return `
-          <article class="entry-card" data-person-key="${escapeHtml(g.personKey)}">
-            <div class="entry-top">
-              <span class="person-label">${escapeHtml(g.person_name)}</span>
-              <div class="badges-wrap">
-                <span class="year-pill">Years: ${escapeHtml(yearsText)}</span>
-                <span class="rows-pill">${g.entryIds.length} row(s)</span>
-                <button
-                  type="button"
-                  class="pgc-btn"
-                  onclick="openProjectGCForPerson('${escapeHtml(g.personKey)}')"
-                >
-                  🔗 Open Project-GC ↗
-                </button>
-              </div>
+      container.innerHTML = `
+        <article class="entry-card" id="activeCard">
+          <div class="entry-top">
+            <span class="person-label">${escapeHtml(group.person_name)}</span>
+            <div class="badges-wrap">
+              <span class="year-pill">Years: ${escapeHtml(yearsText)}</span>
+              <span class="rows-pill">${group.entryIds.length} row(s)</span>
+              <button type="button" class="pgc-btn" onclick="openProjectGC()">
+                🔗 Open Project-GC ↗
+              </button>
+            </div>
+          </div>
+
+          <div class="finds-grid">
+            <div class="find-field">
+              <label for="f1_input">Recent Finds 1 (finds_recent_1)</label>
+              <input
+                type="number"
+                step="1"
+                id="f1_input"
+                value="${escapeHtml(String(group.finds_recent_1 ?? ''))}"
+                oninput="checkActiveDirty()"
+              >
             </div>
 
-            <div class="finds-grid">
-              <div class="find-field">
-                <label for="f1_${escapeHtml(safeKey)}">Recent Finds 1 (finds_recent_1)</label>
-                <input
-                  type="number"
-                  step="1"
-                  id="f1_${escapeHtml(safeKey)}"
-                  value="${escapeHtml(String(g.finds_recent_1 ?? ''))}"
-                  oninput="checkPersonDirty('${escapeHtml(g.personKey)}')"
-                >
-              </div>
+            <div class="find-field">
+              <label for="f2_input">Recent Finds 2 (finds_recent_2)</label>
+              <input
+                type="number"
+                step="1"
+                id="f2_input"
+                value="${escapeHtml(String(group.finds_recent_2 ?? ''))}"
+                oninput="checkActiveDirty()"
+              >
+            </div>
 
-              <div class="find-field">
-                <label for="f2_${escapeHtml(safeKey)}">Recent Finds 2 (finds_recent_2)</label>
-                <input
-                  type="number"
-                  step="1"
-                  id="f2_${escapeHtml(safeKey)}"
-                  value="${escapeHtml(String(g.finds_recent_2 ?? ''))}"
-                  oninput="checkPersonDirty('${escapeHtml(g.personKey)}')"
-                >
-              </div>
+            <div class="find-field">
+              <label for="f3_input">Recent Finds 3 (finds_recent_3)</label>
+              <input
+                type="number"
+                step="1"
+                id="f3_input"
+                value="${escapeHtml(String(group.finds_recent_3 ?? ''))}"
+                oninput="checkActiveDirty()"
+              >
+            </div>
+          </div>
 
-              <div class="find-field">
-                <label for="f3_${escapeHtml(safeKey)}">Recent Finds 3 (finds_recent_3)</label>
-                <input
-                  type="number"
-                  step="1"
-                  id="f3_${escapeHtml(safeKey)}"
-                  value="${escapeHtml(String(g.finds_recent_3 ?? ''))}"
-                  oninput="checkPersonDirty('${escapeHtml(g.personKey)}')"
-                >
-              </div>
-
-              <div class="row-actions">
+          <div class="actions-bar">
+            <div class="btn-group">
+              <button
+                type="button"
+                class="save-btn"
+                id="saveBtn"
+                ${isSaving ? 'disabled' : ''}
+                onclick="saveActiveParticipant(false)"
+              >
+                ${isSaving ? 'Saving...' : 'Save'}
+              </button>
+              ${hasNext ? `
                 <button
                   type="button"
-                  class="save-btn"
-                  id="saveBtn_${escapeHtml(safeKey)}"
+                  class="save-btn secondary"
+                  id="saveNextBtn"
                   ${isSaving ? 'disabled' : ''}
-                  onclick="saveRecentFindsForPerson('${escapeHtml(g.personKey)}')"
+                  onclick="saveActiveParticipant(true)"
                 >
-                  ${isSaving ? 'Saving...' : 'Save'}
+                  Save & Next ➡️
                 </button>
-              </div>
+              ` : ''}
             </div>
+            <span class="status-text" id="statusMsg"></span>
+          </div>
+        </article>
+      `;
 
-            <div>
-              <span class="status-text" id="status_${escapeHtml(safeKey)}"></span>
-            </div>
-          </article>
-        `;
-      }).join('');
+      const f1El = document.getElementById('f1_input');
+      if (f1El) {
+        f1El.focus();
+        f1El.select();
+      }
     }
 
-    async function saveRecentFindsForPerson(personKey) {
-      if (savingPersonKeys.has(personKey)) return;
-      const group = peopleGroups.find(g => g.personKey === personKey);
+    async function saveActiveParticipant(advanceNext) {
+      if (isSaving) return;
+      const group = filteredPeople.find(g => g.personKey === selectedPersonKey);
       if (!group || group.entryIds.length === 0) return;
 
-      savingPersonKeys.add(personKey);
+      isSaving = true;
 
-      const safeKey = getDomSafeKey(personKey);
-      const btn = document.getElementById(`saveBtn_${safeKey}`);
-      const statusEl = document.getElementById(`status_${safeKey}`);
-      const card = document.querySelector(`.entry-card[data-person-key="${CSS.escape(personKey)}"]`);
+      const saveBtn = document.getElementById('saveBtn');
+      const saveNextBtn = document.getElementById('saveNextBtn');
+      const statusEl = document.getElementById('statusMsg');
+      const card = document.getElementById('activeCard');
 
-      const f1 = normalizeIntOrNull(document.getElementById(`f1_${safeKey}`)?.value);
-      const f2 = normalizeIntOrNull(document.getElementById(`f2_${safeKey}`)?.value);
-      const f3 = normalizeIntOrNull(document.getElementById(`f3_${safeKey}`)?.value);
+      const f1 = normalizeIntOrNull(document.getElementById('f1_input')?.value);
+      const f2 = normalizeIntOrNull(document.getElementById('f2_input')?.value);
+      const f3 = normalizeIntOrNull(document.getElementById('f3_input')?.value);
 
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Saving...';
-      }
+      if (saveBtn) saveBtn.disabled = true;
+      if (saveNextBtn) saveNextBtn.disabled = true;
       if (statusEl) {
         statusEl.className = 'status-text';
         statusEl.textContent = `Updating ${group.entryIds.length} row(s)...`;
@@ -595,12 +760,9 @@
         })
         .in('id', group.entryIds);
 
-      savingPersonKeys.delete(personKey);
-
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = 'Save';
-      }
+      isSaving = false;
+      if (saveBtn) saveBtn.disabled = false;
+      if (saveNextBtn) saveNextBtn.disabled = false;
 
       if (error) {
         console.error('Error saving recent finds:', error);
@@ -624,11 +786,18 @@
       );
 
       buildPeopleGroups();
+      refreshSelectorAndRender();
 
-      if (card) card.classList.remove('dirty');
-      if (statusEl) {
-        statusEl.className = 'status-text ok';
-        statusEl.textContent = `Saved ${group.entryIds.length} row(s) for ${group.person_name}.`;
+      if (advanceNext) {
+        stepParticipant(1);
+      } else {
+        const updatedCard = document.getElementById('activeCard');
+        const updatedStatus = document.getElementById('statusMsg');
+        if (updatedCard) updatedCard.classList.remove('dirty');
+        if (updatedStatus) {
+          updatedStatus.className = 'status-text ok';
+          updatedStatus.textContent = `Saved ${group.entryIds.length} row(s) for ${group.person_name}.`;
+        }
       }
     }
 
@@ -643,7 +812,7 @@
 
     db.channel('public:challenge_entries_recent_finds')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'challenge_entries' }, () => {
-        if (savingPersonKeys.size === 0) loadRecentFinds();
+        if (!isSaving) loadRecentFinds();
       })
       .subscribe();
 
