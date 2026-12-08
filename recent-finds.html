@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Geocoin Challenge - Recent 3-Year Finds</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg-color: #0f172a;
+      --card-bg: #1e293b;
+      --border-color: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 1150px;
+      margin: 0 auto;
+      padding: 16px;
+      background: var(--bg-color);
+      color: var(--text-main);
+      font-size: 16px;
+    }
+
+    h2 {
+      text-align: center;
+      color: var(--accent);
+      margin: 8px 0 6px 0;
+      font-size: 1.75rem;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-bottom: 18px;
+    }
+
+    .toolbar {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 16px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.25);
+    }
+
+    .search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      background: var(--bg-color);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      outline: none;
+      color-scheme: dark;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding-right: 34px;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      text-align: right;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    select option {
+      background: #0f172a;
+      color: #f8fafc;
+    }
+
+    .clear-btn {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.15rem;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .clear-btn.visible { display: inline-flex; }
+    .clear-btn:hover { background: rgba(148, 163, 184, 0.18); color: var(--text-main); }
+
+    .entries-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .entry-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .entry-card.dirty {
+      border-color: var(--warn);
+    }
+
+    .entry-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .person-label {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .badges-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .year-pill {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .rows-pill {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--text-muted);
+      border: 1px solid var(--border-color);
+    }
+
+    .finds-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .find-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .find-field label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .row-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .save-btn {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .save-btn:hover:not(:disabled) { opacity: 0.9; }
+    .save-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .status-text {
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .status-text.dirty-note { color: #fbbf24; }
+    .status-text.ok { color: #4ade80; }
+    .status-text.err { color: #f87171; }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-muted);
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+    }
+
+    @media (min-width: 640px) {
+      body { padding: 24px; }
+      .toolbar { grid-template-columns: 1fr 200px; }
+      .finds-grid { grid-template-columns: repeat(3, 1fr) auto; }
+    }
+  </style>
+</head>
+<body>
+
+  <h2>Participant Recent 3-Year Finds</h2>
+  <div class="subtitle">Review and update finds_recent_1, finds_recent_2, and finds_recent_3 across all rows for each participant</div>
+
+  <section class="toolbar">
+    <div class="search-wrap">
+      <input
+        type="text"
+        id="searchInput"
+        placeholder="Search participant name..."
+        oninput="handleSearchInput()"
+        onkeydown="if (event.key === 'Escape') clearSearch();"
+      >
+      <button
+        type="button"
+        class="clear-btn"
+        id="clearSearchBtn"
+        aria-label="Clear search"
+        onclick="clearSearch()"
+      >&times;</button>
+    </div>
+
+    <select id="yearFilter" onchange="renderPeople()">
+      <option value="">All Years</option>
+    </select>
+  </section>
+
+  <div id="entriesContainer" class="entries-list">
+    <div class="empty-state">Loading participant finds...</div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://jnhchkwndzpsteisjsia.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let entries = [];
+    let peopleGroups = [];
+    let savingPersonKeys = new Set();
+
+    function normalizeIntOrNull(rawVal) {
+      if (rawVal === '' || rawVal === null || rawVal === undefined) return null;
+      const num = Number(rawVal);
+      return Number.isFinite(num) ? Math.trunc(num) : null;
+    }
+
+    function normalizePersonKey(name) {
+      return String(name || '').trim().toLowerCase();
+    }
+
+    function buildPeopleGroups() {
+      const map = new Map();
+
+      entries.forEach(row => {
+        const personKey = row.person_id != null
+          ? `id:${String(row.person_id)}`
+          : `name:${normalizePersonKey(row.person_name) || `entry-${row.id}`}`;
+
+        if (!map.has(personKey)) {
+          map.set(personKey, {
+            personKey,
+            person_name: row.person_name,
+            entryIds: [],
+            years: [],
+            finds_recent_1: row.finds_recent_1 ?? '',
+            finds_recent_2: row.finds_recent_2 ?? '',
+            finds_recent_3: row.finds_recent_3 ?? ''
+          });
+        }
+
+        const group = map.get(personKey);
+        group.entryIds.push(row.id);
+        if (row.target_year != null && !group.years.includes(row.target_year)) {
+          group.years.push(row.target_year);
+        }
+
+        // Prefer non-empty values if the first row had blanks
+        if (group.finds_recent_1 === '' && row.finds_recent_1 !== '') group.finds_recent_1 = row.finds_recent_1;
+        if (group.finds_recent_2 === '' && row.finds_recent_2 !== '') group.finds_recent_2 = row.finds_recent_2;
+        if (group.finds_recent_3 === '' && row.finds_recent_3 !== '') group.finds_recent_3 = row.finds_recent_3;
+      });
+
+      peopleGroups = Array.from(map.values())
+        .map(g => ({
+          ...g,
+          years: [...g.years].sort((a, b) => Number(b) - Number(a))
+        }))
+        .sort((a, b) => a.person_name.localeCompare(b.person_name, undefined, { sensitivity: 'base' }));
+    }
+
+    async function loadRecentFinds() {
+      const [entriesRes, viewRes] = await Promise.all([
+        db
+          .from('challenge_entries')
+          .select('id, target_year, finds_recent_1, finds_recent_2, finds_recent_3')
+          .order('target_year', { ascending: false }),
+        db
+          .from('v_live_scoreboard')
+          .select('*')
+          .order('person_name', { ascending: true })
+      ]);
+
+      if (entriesRes.error) {
+        console.error('Error loading challenge_entries:', entriesRes.error);
+        document.getElementById('entriesContainer').innerHTML =
+          `<div class="empty-state">Error loading recent finds: ${escapeHtml(entriesRes.error.message)}</div>`;
+        return;
+      }
+
+      const viewById = new Map();
+      if (!viewRes.error && Array.isArray(viewRes.data)) {
+        viewRes.data.forEach(row => {
+          if (row.id != null) {
+            viewById.set(String(row.id), row);
+          }
+        });
+      }
+
+      entries = (entriesRes.data || []).map(row => {
+        const vRow = viewById.get(String(row.id)) || {};
+        return {
+          id: row.id,
+          person_id: vRow.person_id ?? null,
+          person_name: vRow.person_name ? String(vRow.person_name).trim() : `Entry #${row.id}`,
+          target_year: row.target_year,
+          finds_recent_1: row.finds_recent_1 ?? '',
+          finds_recent_2: row.finds_recent_2 ?? '',
+          finds_recent_3: row.finds_recent_3 ?? ''
+        };
+      });
+
+      buildPeopleGroups();
+      populateYearFilter();
+      renderPeople();
+    }
+
+    function populateYearFilter() {
+      const yearSelect = document.getElementById('yearFilter');
+      const currentSelected = yearSelect.value;
+      const years = Array.from(
+        new Set(entries.map(e => e.target_year).filter(y => y != null))
+      ).sort((a, b) => Number(b) - Number(a));
+
+      yearSelect.innerHTML =
+        `<option value="">All Years</option>` +
+        years.map(yr => `<option value="${escapeHtml(String(yr))}">${escapeHtml(String(yr))}</option>`).join('');
+
+      if (years.map(String).includes(currentSelected)) {
+        yearSelect.value = currentSelected;
+      }
+    }
+
+    function handleSearchInput() {
+      const input = document.getElementById('searchInput');
+      document.getElementById('clearSearchBtn').classList.toggle('visible', input.value.length > 0);
+      renderPeople();
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('searchInput');
+      input.value = '';
+      document.getElementById('clearSearchBtn').classList.remove('visible');
+      renderPeople();
+      input.focus();
+    }
+
+    function getDomSafeKey(personKey) {
+      return encodeURIComponent(personKey);
+    }
+
+    function checkPersonDirty(personKey) {
+      const group = peopleGroups.find(g => g.personKey === personKey);
+      const safeKey = getDomSafeKey(personKey);
+      const card = document.querySelector(`.entry-card[data-person-key="${CSS.escape(personKey)}"]`);
+      const statusEl = document.getElementById(`status_${safeKey}`);
+      if (!group || !card || !statusEl) return;
+
+      const v1 = normalizeIntOrNull(document.getElementById(`f1_${safeKey}`)?.value);
+      const v2 = normalizeIntOrNull(document.getElementById(`f2_${safeKey}`)?.value);
+      const v3 = normalizeIntOrNull(document.getElementById(`f3_${safeKey}`)?.value);
+
+      const isDirty =
+        v1 !== normalizeIntOrNull(group.finds_recent_1) ||
+        v2 !== normalizeIntOrNull(group.finds_recent_2) ||
+        v3 !== normalizeIntOrNull(group.finds_recent_3);
+
+      card.classList.toggle('dirty', isDirty);
+      if (isDirty) {
+        statusEl.className = 'status-text dirty-note';
+        statusEl.textContent = `Unsaved changes (${group.entryIds.length} row(s) will update)`;
+      } else if (statusEl.classList.contains('dirty-note')) {
+        statusEl.className = 'status-text';
+        statusEl.textContent = '';
+      }
+    }
+
+    function renderPeople() {
+      const container = document.getElementById('entriesContainer');
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const yearVal = document.getElementById('yearFilter').value;
+
+      const filtered = peopleGroups.filter(g => {
+        const matchesName = !query || String(g.person_name || '').toLowerCase().includes(query);
+        const matchesYear = !yearVal || g.years.some(y => String(y) === yearVal);
+        return matchesName && matchesYear;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="empty-state">No participants match the current filter.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(g => {
+        const safeKey = getDomSafeKey(g.personKey);
+        const isSaving = savingPersonKeys.has(g.personKey);
+        const yearsText = g.years.length > 0 ? g.years.join(', ') : 'N/A';
+
+        return `
+          <article class="entry-card" data-person-key="${escapeHtml(g.personKey)}">
+            <div class="entry-top">
+              <span class="person-label">${escapeHtml(g.person_name)}</span>
+              <div class="badges-wrap">
+                <span class="year-pill">Years: ${escapeHtml(yearsText)}</span>
+                <span class="rows-pill">${g.entryIds.length} row(s)</span>
+              </div>
+            </div>
+
+            <div class="finds-grid">
+              <div class="find-field">
+                <label for="f1_${escapeHtml(safeKey)}">Recent Finds 1 (finds_recent_1)</label>
+                <input
+                  type="number"
+                  step="1"
+                  id="f1_${escapeHtml(safeKey)}"
+                  value="${escapeHtml(String(g.finds_recent_1 ?? ''))}"
+                  oninput="checkPersonDirty('${escapeHtml(g.personKey)}')"
+                >
+              </div>
+
+              <div class="find-field">
+                <label for="f2_${escapeHtml(safeKey)}">Recent Finds 2 (finds_recent_2)</label>
+                <input
+                  type="number"
+                  step="1"
+                  id="f2_${escapeHtml(safeKey)}"
+                  value="${escapeHtml(String(g.finds_recent_2 ?? ''))}"
+                  oninput="checkPersonDirty('${escapeHtml(g.personKey)}')"
+                >
+              </div>
+
+              <div class="find-field">
+                <label for="f3_${escapeHtml(safeKey)}">Recent Finds 3 (finds_recent_3)</label>
+                <input
+                  type="number"
+                  step="1"
+                  id="f3_${escapeHtml(safeKey)}"
+                  value="${escapeHtml(String(g.finds_recent_3 ?? ''))}"
+                  oninput="checkPersonDirty('${escapeHtml(g.personKey)}')"
+                >
+              </div>
+
+              <div class="row-actions">
+                <button
+                  type="button"
+                  class="save-btn"
+                  id="saveBtn_${escapeHtml(safeKey)}"
+                  ${isSaving ? 'disabled' : ''}
+                  onclick="saveRecentFindsForPerson('${escapeHtml(g.personKey)}')"
+                >
+                  ${isSaving ? 'Saving...' : 'Save'}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <span class="status-text" id="status_${escapeHtml(safeKey)}"></span>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    async function saveRecentFindsForPerson(personKey) {
+      if (savingPersonKeys.has(personKey)) return;
+      const group = peopleGroups.find(g => g.personKey === personKey);
+      if (!group || group.entryIds.length === 0) return;
+
+      savingPersonKeys.add(personKey);
+
+      const safeKey = getDomSafeKey(personKey);
+      const btn = document.getElementById(`saveBtn_${safeKey}`);
+      const statusEl = document.getElementById(`status_${safeKey}`);
+      const card = document.querySelector(`.entry-card[data-person-key="${CSS.escape(personKey)}"]`);
+
+      const f1 = normalizeIntOrNull(document.getElementById(`f1_${safeKey}`)?.value);
+      const f2 = normalizeIntOrNull(document.getElementById(`f2_${safeKey}`)?.value);
+      const f3 = normalizeIntOrNull(document.getElementById(`f3_${safeKey}`)?.value);
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Saving...';
+      }
+      if (statusEl) {
+        statusEl.className = 'status-text';
+        statusEl.textContent = `Updating ${group.entryIds.length} row(s)...`;
+      }
+
+      const { error } = await db
+        .from('challenge_entries')
+        .update({
+          finds_recent_1: f1,
+          finds_recent_2: f2,
+          finds_recent_3: f3
+        })
+        .in('id', group.entryIds);
+
+      savingPersonKeys.delete(personKey);
+
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Save';
+      }
+
+      if (error) {
+        console.error('Error saving recent finds:', error);
+        if (statusEl) {
+          statusEl.className = 'status-text err';
+          statusEl.textContent = `Save failed: ${error.message}`;
+        }
+        return;
+      }
+
+      const idSet = new Set(group.entryIds.map(String));
+      entries = entries.map(item =>
+        idSet.has(String(item.id))
+          ? {
+              ...item,
+              finds_recent_1: f1 ?? '',
+              finds_recent_2: f2 ?? '',
+              finds_recent_3: f3 ?? ''
+            }
+          : item
+      );
+
+      buildPeopleGroups();
+
+      if (card) card.classList.remove('dirty');
+      if (statusEl) {
+        statusEl.className = 'status-text ok';
+        statusEl.textContent = `Saved ${group.entryIds.length} row(s) for ${group.person_name}.`;
+      }
+    }
+
+    function escapeHtml(str) {
+      if (str == null) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    db.channel('public:challenge_entries_recent_finds')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'challenge_entries' }, () => {
+        if (savingPersonKeys.size === 0) loadRecentFinds();
+      })
+      .subscribe();
+
+    loadRecentFinds();
+  </script>
+</body>
+</html>
