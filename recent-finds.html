@@ -22,7 +22,7 @@
 
     body {
       font-family: system-ui, -apple-system, sans-serif;
-      max-width: 980px;
+      max-width: 1040px;
       margin: 0 auto;
       padding: 16px;
       background: var(--bg-color);
@@ -213,6 +213,27 @@
       flex-wrap: wrap;
     }
 
+    .status-badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+
+    .status-badge.updated {
+      background: rgba(34, 197, 94, 0.16);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.45);
+    }
+
+    .status-badge.needs-update {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+
     .year-pill {
       font-size: 0.78rem;
       font-weight: 700;
@@ -251,6 +272,12 @@
     .pgc-btn:hover {
       background: #475569;
       border-color: var(--accent);
+    }
+
+    .meta-subrow {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-top: -8px;
     }
 
     .finds-grid {
@@ -331,9 +358,9 @@
       border-radius: 10px;
     }
 
-    @media (min-width: 640px) {
+    @media (min-width: 720px) {
       body { padding: 24px; }
-      .selector-grid { grid-template-columns: 1fr 1.4fr 160px; }
+      .selector-grid { grid-template-columns: 1fr 1.3fr 170px 170px; }
       .finds-grid { grid-template-columns: repeat(3, 1fr); }
     }
   </style>
@@ -369,6 +396,15 @@
         <label for="participantSelect">Select Participant</label>
         <select id="participantSelect" onchange="handleParticipantSelectChange()">
           <option value="">Loading participants...</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label for="statusFilter">Update Status</label>
+        <select id="statusFilter" onchange="refreshSelectorAndRender()">
+          <option value="all">All Participants</option>
+          <option value="needs_update">Needs Update</option>
+          <option value="updated">Updated</option>
         </select>
       </div>
 
@@ -414,6 +450,15 @@
       return String(name || '').trim().toLowerCase();
     }
 
+    function isPersonUpdated(group) {
+      if (!group || !group.finds_recent_updated_at) return false;
+      const hasAllThree =
+        normalizeIntOrNull(group.finds_recent_1) !== null &&
+        normalizeIntOrNull(group.finds_recent_2) !== null &&
+        normalizeIntOrNull(group.finds_recent_3) !== null;
+      return hasAllThree;
+    }
+
     function buildPeopleGroups() {
       const map = new Map();
 
@@ -430,7 +475,8 @@
             years: [],
             finds_recent_1: row.finds_recent_1 ?? '',
             finds_recent_2: row.finds_recent_2 ?? '',
-            finds_recent_3: row.finds_recent_3 ?? ''
+            finds_recent_3: row.finds_recent_3 ?? '',
+            finds_recent_updated_at: row.finds_recent_updated_at || null
           });
         }
 
@@ -443,6 +489,12 @@
         if (group.finds_recent_1 === '' && row.finds_recent_1 !== '') group.finds_recent_1 = row.finds_recent_1;
         if (group.finds_recent_2 === '' && row.finds_recent_2 !== '') group.finds_recent_2 = row.finds_recent_2;
         if (group.finds_recent_3 === '' && row.finds_recent_3 !== '') group.finds_recent_3 = row.finds_recent_3;
+
+        if (row.finds_recent_updated_at) {
+          if (!group.finds_recent_updated_at || new Date(row.finds_recent_updated_at) > new Date(group.finds_recent_updated_at)) {
+            group.finds_recent_updated_at = row.finds_recent_updated_at;
+          }
+        }
       });
 
       peopleGroups = Array.from(map.values())
@@ -457,7 +509,7 @@
       const [entriesRes, viewRes] = await Promise.all([
         db
           .from('challenge_entries')
-          .select('id, target_year, finds_recent_1, finds_recent_2, finds_recent_3')
+          .select('id, target_year, finds_recent_1, finds_recent_2, finds_recent_3, finds_recent_updated_at')
           .order('target_year', { ascending: false }),
         db
           .from('v_live_scoreboard')
@@ -490,7 +542,8 @@
           target_year: row.target_year,
           finds_recent_1: row.finds_recent_1 ?? '',
           finds_recent_2: row.finds_recent_2 ?? '',
-          finds_recent_3: row.finds_recent_3 ?? ''
+          finds_recent_3: row.finds_recent_3 ?? '',
+          finds_recent_updated_at: row.finds_recent_updated_at || null
         };
       });
 
@@ -532,12 +585,18 @@
     function refreshSelectorAndRender() {
       const selectEl = document.getElementById('participantSelect');
       const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const statusVal = document.getElementById('statusFilter').value;
       const yearVal = document.getElementById('yearFilter').value;
 
       filteredPeople = peopleGroups.filter(g => {
         const matchesName = !query || String(g.person_name || '').toLowerCase().includes(query);
         const matchesYear = !yearVal || g.years.some(y => String(y) === yearVal);
-        return matchesName && matchesYear;
+        const updated = isPersonUpdated(g);
+        const matchesStatus =
+          statusVal === 'all' ||
+          (statusVal === 'updated' && updated) ||
+          (statusVal === 'needs_update' && !updated);
+        return matchesName && matchesYear && matchesStatus;
       });
 
       if (filteredPeople.length === 0) {
@@ -555,7 +614,8 @@
       selectEl.innerHTML = filteredPeople
         .map(g => {
           const yearsText = g.years.length > 0 ? g.years.join(', ') : 'N/A';
-          return `<option value="${escapeHtml(g.personKey)}">${escapeHtml(g.person_name)} (${escapeHtml(yearsText)})</option>`;
+          const tag = isPersonUpdated(g) ? '✓ Updated' : '• Needs Update';
+          return `<option value="${escapeHtml(g.personKey)}">${escapeHtml(g.person_name)} (${escapeHtml(yearsText)}) — ${escapeHtml(tag)}</option>`;
         })
         .join('');
 
@@ -638,11 +698,15 @@
       const group = filteredPeople.find(g => g.personKey === selectedPersonKey);
 
       if (!group) {
-        container.innerHTML = `<div class="empty-state">No participant selected. Adjust your filter or choose a participant above.</div>`;
+        container.innerHTML = `<div class="empty-state">No participant matches the current filter.</div>`;
         return;
       }
 
       const yearsText = group.years.length > 0 ? group.years.join(', ') : 'N/A';
+      const updated = isPersonUpdated(group);
+      const updatedLabel = group.finds_recent_updated_at
+        ? `Last updated: ${new Date(group.finds_recent_updated_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`
+        : 'Not yet marked updated in recent-finds.html';
       const hasNext = filteredPeople.findIndex(g => g.personKey === selectedPersonKey) < filteredPeople.length - 1;
 
       container.innerHTML = `
@@ -650,6 +714,9 @@
           <div class="entry-top">
             <span class="person-label">${escapeHtml(group.person_name)}</span>
             <div class="badges-wrap">
+              <span class="status-badge ${updated ? 'updated' : 'needs-update'}">
+                ${updated ? '✓ Updated' : 'Needs Update'}
+              </span>
               <span class="year-pill">Years: ${escapeHtml(yearsText)}</span>
               <span class="rows-pill">${group.entryIds.length} row(s)</span>
               <button type="button" class="pgc-btn" onclick="openProjectGC()">
@@ -657,6 +724,8 @@
               </button>
             </div>
           </div>
+
+          <div class="meta-subrow">${escapeHtml(updatedLabel)}</div>
 
           <div class="finds-grid">
             <div class="find-field">
@@ -743,6 +812,7 @@
       const f1 = normalizeIntOrNull(document.getElementById('f1_input')?.value);
       const f2 = normalizeIntOrNull(document.getElementById('f2_input')?.value);
       const f3 = normalizeIntOrNull(document.getElementById('f3_input')?.value);
+      const nowIso = new Date().toISOString();
 
       if (saveBtn) saveBtn.disabled = true;
       if (saveNextBtn) saveNextBtn.disabled = true;
@@ -756,7 +826,8 @@
         .update({
           finds_recent_1: f1,
           finds_recent_2: f2,
-          finds_recent_3: f3
+          finds_recent_3: f3,
+          finds_recent_updated_at: nowIso
         })
         .in('id', group.entryIds);
 
@@ -780,7 +851,8 @@
               ...item,
               finds_recent_1: f1 ?? '',
               finds_recent_2: f2 ?? '',
-              finds_recent_3: f3 ?? ''
+              finds_recent_3: f3 ?? '',
+              finds_recent_updated_at: nowIso
             }
           : item
       );
