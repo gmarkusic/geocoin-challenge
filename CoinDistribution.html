@@ -101,11 +101,6 @@
       border-color: var(--accent);
     }
 
-    select:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
     select option {
       background: #0f172a;
       color: #f8fafc;
@@ -136,6 +131,41 @@
       color: var(--text-main);
     }
 
+    .person-header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .person-header-bar h3 {
+      margin: 0;
+      font-size: 1.4rem;
+      color: var(--accent);
+    }
+
+    .person-header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .year-entry-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 18px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+    }
+
+    .year-entry-card.is-distributed {
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+
     .participant-summary-top {
       display: flex;
       justify-content: space-between;
@@ -148,9 +178,9 @@
     }
 
     .participant-title {
-      font-size: 1.3rem;
+      font-size: 1.2rem;
       font-weight: 700;
-      color: var(--accent);
+      color: var(--text-main);
     }
 
     .badges-row {
@@ -205,7 +235,7 @@
       display: grid;
       grid-template-columns: 1fr;
       gap: 12px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
 
     .goal-box {
@@ -270,9 +300,17 @@
       background: var(--bg-color);
       border: 1px solid var(--border-color);
       border-radius: 10px;
-      padding: 16px;
+      padding: 14px 16px;
       display: flex;
       flex-direction: column;
+      gap: 10px;
+    }
+
+    .coin-action-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
       gap: 12px;
     }
 
@@ -280,7 +318,7 @@
       display: flex;
       align-items: center;
       gap: 12px;
-      font-size: 1.05rem;
+      font-size: 1rem;
       font-weight: 600;
       cursor: pointer;
       user-select: none;
@@ -295,23 +333,18 @@
     }
 
     .warning-note {
-      font-size: 0.85rem;
+      font-size: 0.83rem;
       color: #fbbf24;
       background: rgba(245, 158, 11, 0.12);
       border: 1px solid rgba(245, 158, 11, 0.35);
       border-radius: 8px;
-      padding: 10px 12px;
-      display: none;
+      padding: 8px 12px;
     }
 
-    .warning-note.visible {
-      display: block;
-    }
-
-    .actions-row {
+    .save-controls {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
     }
 
@@ -320,11 +353,16 @@
       color: #0f172a;
       border: none;
       border-radius: 8px;
-      padding: 11px 20px;
-      font-size: 0.95rem;
+      padding: 10px 18px;
+      font-size: 0.92rem;
       font-weight: 700;
       cursor: pointer;
-      transition: opacity 0.15s, transform 0.1s;
+      transition: opacity 0.15s;
+    }
+
+    .save-btn.secondary {
+      background: var(--success);
+      color: #0f172a;
     }
 
     .save-btn:hover:not(:disabled) {
@@ -337,7 +375,7 @@
     }
 
     .status-msg {
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-weight: 600;
     }
 
@@ -352,7 +390,7 @@
 
     @media (min-width: 640px) {
       body { padding: 24px; }
-      .selector-grid { grid-template-columns: 1fr 1.3fr 180px; }
+      .selector-grid { grid-template-columns: 1fr 1.5fr; }
       .goals-grid { grid-template-columns: repeat(2, 1fr); }
     }
 
@@ -364,7 +402,7 @@
 <body>
 
   <h2>Geocoin Challenge - Coin Distribution</h2>
-  <div class="subtitle">Select a participant and year to view goal progress and record coin receipt status</div>
+  <div class="subtitle">Select a participant to view their goals for every attempted year and mark coins distributed</div>
 
   <section class="panel">
     <div class="selector-grid">
@@ -394,31 +432,22 @@
           <option value="">Loading participants...</option>
         </select>
       </div>
-
-      <div class="field-group">
-        <label for="yearSelect">Challenge Year</label>
-        <select id="yearSelect" onchange="handleYearChange()" disabled>
-          <option value="">—</option>
-        </select>
-      </div>
     </div>
   </section>
 
-  <section class="panel" id="detailPanel">
-    <div class="empty-state">Loading participant records...</div>
-  </section>
+  <div id="detailContainer">
+    <div class="panel">
+      <div class="empty-state">Loading participant records...</div>
+    </div>
+  </div>
 
   <script>
     const SUPABASE_URL = 'https://jnhchkwndzpsteisjsia.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const CURRENT_YEAR = new Date().getFullYear();
     let allParticipants = [];
-    let allYears = [CURRENT_YEAR];
     let selectedPersonKey = '';
-    let selectedPersonName = '';
-    let selectedYear = null;
     let isSaving = false;
 
     function normalizePersonKey(name) {
@@ -432,33 +461,16 @@
     }
 
     async function loadParticipants() {
-      const [viewRes, entriesRes, coinsRes] = await Promise.all([
+      const [viewRes, entriesRes] = await Promise.all([
         db.from('v_live_scoreboard').select('*').order('person_name', { ascending: true }),
-        db.from('challenge_entries').select('id, target_year, coin_received, coin_received_at'),
-        db.from('coin_inventory').select('target_year')
+        db.from('challenge_entries').select('id, coin_received, coin_received_at')
       ]);
 
       if (viewRes.error) {
         console.error('Error loading v_live_scoreboard:', viewRes.error);
-        document.getElementById('detailPanel').innerHTML = `<div class="empty-state">Error loading participants.</div>`;
+        document.getElementById('detailContainer').innerHTML = `<div class="panel"><div class="empty-state">Error loading participants.</div></div>`;
         return;
       }
-
-      const yearsSet = new Set([CURRENT_YEAR]);
-      (viewRes.data || []).forEach(p => {
-        if (p.target_year != null) yearsSet.add(Number(p.target_year));
-      });
-      if (!entriesRes.error && Array.isArray(entriesRes.data)) {
-        entriesRes.data.forEach(row => {
-          if (row.target_year != null) yearsSet.add(Number(row.target_year));
-        });
-      }
-      if (!coinsRes.error && Array.isArray(coinsRes.data)) {
-        coinsRes.data.forEach(row => {
-          if (row.target_year != null) yearsSet.add(Number(row.target_year));
-        });
-      }
-      allYears = Array.from(yearsSet).sort((a, b) => b - a);
 
       const coinMap = new Map();
       if (!entriesRes.error && Array.isArray(entriesRes.data)) {
@@ -523,206 +535,183 @@
       if (people.length === 0) {
         selectEl.innerHTML = `<option value="">No participants found</option>`;
         selectedPersonKey = '';
-        selectedPersonName = '';
-        refreshYearDropdownForParticipant(true);
+        renderParticipantYears();
         return;
       }
 
-      const personChanged = !people.some(person => person.key === selectedPersonKey);
-      if (personChanged) {
+      if (!people.some(person => person.key === selectedPersonKey)) {
         selectedPersonKey = people[0].key;
-        selectedPersonName = people[0].name;
-      } else {
-        const matchedPerson = people.find(person => person.key === selectedPersonKey);
-        selectedPersonName = matchedPerson ? matchedPerson.name : selectedPersonName;
       }
 
       selectEl.innerHTML = people
         .map(person => {
-          const yearCount = person.entries.length;
-          const coinsGiven = person.entries.filter(e => e.coin_received).length;
-          const summary = yearCount === 1
-            ? `${person.entries[0].target_year}${coinsGiven ? ' • Coin Given' : ''}`
-            : `${yearCount} years${coinsGiven ? ` • ${coinsGiven} Coin(s) Given` : ''}`;
-          return `<option value="${escapeHtml(person.key)}">${escapeHtml(person.name)} (${escapeHtml(summary)})</option>`;
+          const sortedEntries = [...person.entries].sort((a, b) => Number(b.target_year) - Number(a.target_year));
+          const yearsList = sortedEntries.map(e => e.target_year).filter(Boolean).join(', ');
+          const coinsGiven = sortedEntries.filter(e => e.coin_received).length;
+          const summary = sortedEntries.length === 1
+            ? `${yearsList}${coinsGiven ? ' • Coin Distributed' : ''}`
+            : `${sortedEntries.length} years (${yearsList}) • ${coinsGiven}/${sortedEntries.length} Distributed`;
+          return `<option value="${escapeHtml(person.key)}">${escapeHtml(person.name)} — ${escapeHtml(summary)}</option>`;
         })
         .join('');
 
       selectEl.value = selectedPersonKey;
-      refreshYearDropdownForParticipant(personChanged);
+      renderParticipantYears();
     }
 
     function handleParticipantSelectChange() {
       selectedPersonKey = document.getElementById('participantSelect').value || '';
-      const personEntry = allParticipants.find(p => normalizePersonKey(p.person_name) === selectedPersonKey);
-      selectedPersonName = personEntry ? String(personEntry.person_name || '').trim() : '';
-      refreshYearDropdownForParticipant(true);
+      renderParticipantYears();
     }
 
-    function refreshYearDropdownForParticipant(resetToPreferredYear = false) {
-      const yearSelect = document.getElementById('yearSelect');
+    function renderParticipantYears() {
+      const container = document.getElementById('detailContainer');
 
       if (!selectedPersonKey) {
-        yearSelect.innerHTML = `<option value="">—</option>`;
-        yearSelect.disabled = true;
-        selectedYear = null;
-        renderParticipantDetail(null);
+        container.innerHTML = `<div class="panel"><div class="empty-state">Select a participant to view their goals and coin distribution status.</div></div>`;
         return;
       }
 
       const personEntries = allParticipants
-        .filter(p => normalizePersonKey(p.person_name) === selectedPersonKey && p.target_year != null)
-        .sort((a, b) => Number(b.target_year) - Number(a.target_year));
+        .filter(p => normalizePersonKey(p.person_name) === selectedPersonKey)
+        .sort((a, b) => Number(b.target_year || 0) - Number(a.target_year || 0));
 
-      const attemptedYears = Array.from(new Set(personEntries.map(e => Number(e.target_year))));
-
-      if (resetToPreferredYear || !allYears.includes(Number(selectedYear))) {
-        if (attemptedYears.includes(CURRENT_YEAR)) {
-          selectedYear = CURRENT_YEAR;
-        } else if (attemptedYears.length > 0) {
-          selectedYear = attemptedYears[0];
-        } else {
-          selectedYear = allYears[0] || CURRENT_YEAR;
-        }
-      }
-
-      yearSelect.disabled = false;
-      yearSelect.innerHTML = allYears
-        .map(yr => {
-          const entry = personEntries.find(e => Number(e.target_year) === yr);
-          const statusSuffix = entry
-            ? (entry.coin_received ? ' (Attempted • Coin Given)' : ' (Attempted)')
-            : '';
-          return `<option value="${yr}">${yr}${escapeHtml(statusSuffix)}</option>`;
-        })
-        .join('');
-
-      yearSelect.value = String(selectedYear);
-
-      const activeEntry = personEntries.find(e => Number(e.target_year) === Number(selectedYear)) || null;
-      renderParticipantDetail(activeEntry);
-    }
-
-    function handleYearChange() {
-      selectedYear = Number(document.getElementById('yearSelect').value);
-      const activeEntry = allParticipants.find(
-        p => normalizePersonKey(p.person_name) === selectedPersonKey && Number(p.target_year) === Number(selectedYear)
-      ) || null;
-      renderParticipantDetail(activeEntry);
-    }
-
-    function renderParticipantDetail(p) {
-      const panel = document.getElementById('detailPanel');
-      if (!selectedPersonKey) {
-        panel.innerHTML = `<div class="empty-state">Select a participant to view goal progress and record coin receipt.</div>`;
+      if (personEntries.length === 0) {
+        container.innerHTML = `<div class="panel"><div class="empty-state">No challenge entries found for this participant.</div></div>`;
         return;
       }
 
-      if (!p) {
-        panel.innerHTML = `
-          <div class="participant-summary-top">
-            <div class="participant-title">${escapeHtml(selectedPersonName || 'Participant')} (${escapeHtml(String(selectedYear))})</div>
-            <span class="badge incomplete">No Entry for ${escapeHtml(String(selectedYear))}</span>
-          </div>
-          <div class="empty-state">${escapeHtml(selectedPersonName || 'This participant')} does not have a challenge entry recorded for ${escapeHtml(String(selectedYear))}. Select another year from the dropdown.</div>
-        `;
-        return;
-      }
+      const personName = personEntries[0].person_name;
+      const totalYears = personEntries.length;
+      const distributedCount = personEntries.filter(e => e.coin_received).length;
 
-      const goals = [
-        { label: 'Size/Type Goal', name: p.size_name, current: p.current_count_size || 0, target: p.size_target_value || 0, start: p.start_count_size || 0 },
-        { label: 'D/T Goal', name: p.dt_name, current: p.current_count_dt || 0, target: p.dt_target_value || 0, start: p.start_count_dt || 0 },
-        { label: 'Timing Goal', name: p.timing_name, current: p.current_count_timing || 0, target: p.timing_target_value || 0, start: p.start_count_timing || 0 },
-        { label: 'Attribute Goal', name: p.attr_name, current: p.current_count_attr || 0, target: p.attr_target_value || 0, start: p.start_count_attr || 0 }
-      ];
-
-      const goalsHtml = goals.map(g => {
-        const netProg = Math.max(0, g.current - g.start);
-        const netTgt = Math.max(1, g.target - g.start);
-        const pct = Math.min(100, Math.round((netProg / netTgt) * 100));
-        const done = isGoalDone(g.current, g.target);
-
-        return `
-          <div class="goal-box ${done ? 'done' : ''}">
-            <div class="goal-head">
-              <span>${g.label}</span>
-              <span>${done ? '✓ Done' : `${pct}%`}</span>
-            </div>
-            <div class="goal-name">${escapeHtml(g.name || 'N/A')}</div>
-            <div class="goal-stats">
-              <span>Start: ${g.start}</span>
-              <span>Cur: ${g.current}</span>
-              <span>Tgt: ${Math.round(g.target)}</span>
-            </div>
-            <div class="progress-track">
-              <div class="progress-fill" style="width: ${pct}%;"></div>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      const receivedDateText = p.coin_received && p.coin_received_at
-        ? `Recorded: ${new Date(p.coin_received_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`
-        : 'Not yet recorded';
-
-      const goalNotCompleteWarning = !p.is_complete
-        ? `This participant currently shows ${p.goals_completed_count || 0}/4 goals completed for ${p.target_year}. You can still override or confirm below if needed.`
+      const saveAllButtonHtml = totalYears > 1
+        ? `<button type="button" class="save-btn secondary" id="saveAllBtn" onclick="saveAllYearsForPerson()">Save All (${totalYears} Years)</button>`
         : '';
 
-      panel.innerHTML = `
-        <div class="participant-summary-top">
-          <div class="participant-title">${escapeHtml(p.person_name)} (${p.target_year})</div>
-          <div class="badges-row">
-            <span class="badge ${p.is_complete ? 'complete' : 'incomplete'}">
-              ${p.is_complete ? `✓ Goal Complete (${p.goals_completed_count}/4)` : `In Progress (${p.goals_completed_count || 0}/4)`}
-            </span>
-            <span class="badge ${p.coin_received ? 'coin-yes' : 'coin-no'}">
-              ${p.coin_received ? 'Coin Received' : 'Coin Not Received'}
-            </span>
-          </div>
-        </div>
-
-        <div class="meta-line">
-          <span>Multiplier: ${p.is_red_ball ? '10x (Red Ball)' : `${p.effective_multiplier || 1}x`}</span>
-          <span>${receivedDateText}</span>
-        </div>
-
-        <div class="goals-grid">${goalsHtml}</div>
-
-        <div class="coin-action-box">
-          <div class="warning-note ${goalNotCompleteWarning ? 'visible' : ''}">${escapeHtml(goalNotCompleteWarning)}</div>
-
-          <label class="checkbox-label">
-            <input
-              type="checkbox"
-              id="coinReceivedCheckbox"
-              ${p.coin_received ? 'checked' : ''}
-            >
-            <span>Participant has completed their ${p.target_year} goal and received their coin</span>
-          </label>
-
-          <div class="actions-row">
-            <button type="button" class="save-btn" id="saveCoinBtn" onclick="saveCoinStatus('${escapeHtml(String(p.id))}')">
-              Save Coin Status
-            </button>
-            <span class="status-msg" id="saveStatusMsg"></span>
+      const headerHtml = `
+        <div class="panel">
+          <div class="person-header-bar">
+            <h3>${escapeHtml(personName)}</h3>
+            <div class="person-header-meta">
+              <span class="badge coin-yes">${distributedCount} of ${totalYears} Coin(s) Distributed</span>
+              ${saveAllButtonHtml}
+              <span class="status-msg" id="bulkStatusMsg"></span>
+            </div>
           </div>
         </div>
       `;
+
+      const yearCardsHtml = personEntries.map(p => {
+        const entryIdStr = String(p.id);
+        const goals = [
+          { label: 'Size/Type Goal', name: p.size_name, current: p.current_count_size || 0, target: p.size_target_value || 0, start: p.start_count_size || 0 },
+          { label: 'D/T Goal', name: p.dt_name, current: p.current_count_dt || 0, target: p.dt_target_value || 0, start: p.start_count_dt || 0 },
+          { label: 'Timing Goal', name: p.timing_name, current: p.current_count_timing || 0, target: p.timing_target_value || 0, start: p.start_count_timing || 0 },
+          { label: 'Attribute Goal', name: p.attr_name, current: p.current_count_attr || 0, target: p.attr_target_value || 0, start: p.start_count_attr || 0 }
+        ];
+
+        const goalsHtml = goals.map(g => {
+          const netProg = Math.max(0, g.current - g.start);
+          const netTgt = Math.max(1, g.target - g.start);
+          const pct = Math.min(100, Math.round((netProg / netTgt) * 100));
+          const done = isGoalDone(g.current, g.target);
+
+          return `
+            <div class="goal-box ${done ? 'done' : ''}">
+              <div class="goal-head">
+                <span>${g.label}</span>
+                <span>${done ? '✓ Done' : `${pct}%`}</span>
+              </div>
+              <div class="goal-name">${escapeHtml(g.name || 'N/A')}</div>
+              <div class="goal-stats">
+                <span>Start: ${g.start}</span>
+                <span>Cur: ${g.current}</span>
+                <span>Tgt: ${Math.round(g.target)}</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" style="width: ${pct}%;"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const receivedDateText = p.coin_received && p.coin_received_at
+          ? `Distributed: ${new Date(p.coin_received_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`
+          : 'Not yet distributed';
+
+        const warningHtml = !p.is_complete
+          ? `<div class="warning-note">Currently showing ${p.goals_completed_count || 0}/4 goals completed for ${escapeHtml(String(p.target_year))}.</div>`
+          : '';
+
+        return `
+          <section class="year-entry-card ${p.coin_received ? 'is-distributed' : ''}" data-entry-id="${escapeHtml(entryIdStr)}">
+            <div class="participant-summary-top">
+              <div class="participant-title">${escapeHtml(String(p.target_year))} Challenge</div>
+              <div class="badges-row">
+                <span class="badge ${p.is_complete ? 'complete' : 'incomplete'}">
+                  ${p.is_complete ? `✓ Goal Complete (${p.goals_completed_count}/4)` : `In Progress (${p.goals_completed_count || 0}/4)`}
+                </span>
+                <span class="badge ${p.coin_received ? 'coin-yes' : 'coin-no'}">
+                  ${p.coin_received ? '✓ Coin Distributed' : 'Not Distributed'}
+                </span>
+              </div>
+            </div>
+
+            <div class="meta-line">
+              <span>Multiplier: ${p.is_red_ball ? '10x (Red Ball)' : `${p.effective_multiplier || 1}x`}</span>
+              <span>${receivedDateText}</span>
+            </div>
+
+            <div class="goals-grid">${goalsHtml}</div>
+
+            <div class="coin-action-box">
+              ${warningHtml}
+              <div class="coin-action-row">
+                <label class="checkbox-label" for="coinReceivedCheckbox_${escapeHtml(entryIdStr)}">
+                  <input
+                    type="checkbox"
+                    id="coinReceivedCheckbox_${escapeHtml(entryIdStr)}"
+                    data-entry-id="${escapeHtml(entryIdStr)}"
+                    ${p.coin_received ? 'checked' : ''}
+                  >
+                  <span>${escapeHtml(String(p.target_year))} coin distributed</span>
+                </label>
+
+                <div class="save-controls">
+                  <button
+                    type="button"
+                    class="save-btn"
+                    id="saveCoinBtn_${escapeHtml(entryIdStr)}"
+                    onclick="saveCoinStatus('${escapeHtml(entryIdStr)}')"
+                  >
+                    Save ${escapeHtml(String(p.target_year))}
+                  </button>
+                  <span class="status-msg" id="saveStatusMsg_${escapeHtml(entryIdStr)}"></span>
+                </div>
+              </div>
+            </div>
+          </section>
+        `;
+      }).join('');
+
+      container.innerHTML = headerHtml + yearCardsHtml;
     }
 
     async function saveCoinStatus(entryId) {
       if (isSaving || !entryId) return;
       isSaving = true;
 
-      const checkbox = document.getElementById('coinReceivedCheckbox');
-      const saveBtn = document.getElementById('saveCoinBtn');
-      const msgEl = document.getElementById('saveStatusMsg');
+      const checkbox = document.getElementById(`coinReceivedCheckbox_${entryId}`);
+      const saveBtn = document.getElementById(`saveCoinBtn_${entryId}`);
+      const msgEl = document.getElementById(`saveStatusMsg_${entryId}`);
       const checked = Boolean(checkbox && checkbox.checked);
 
-      saveBtn.disabled = true;
-      msgEl.className = 'status-msg';
-      msgEl.textContent = 'Saving...';
+      if (saveBtn) saveBtn.disabled = true;
+      if (msgEl) {
+        msgEl.className = 'status-msg';
+        msgEl.textContent = 'Saving...';
+      }
 
       const payload = {
         coin_received: checked,
@@ -735,12 +724,14 @@
         .eq('id', entryId);
 
       isSaving = false;
-      saveBtn.disabled = false;
+      if (saveBtn) saveBtn.disabled = false;
 
       if (error) {
         console.error('Error updating coin_received:', error);
-        msgEl.className = 'status-msg err';
-        msgEl.textContent = `Save failed: ${error.message}`;
+        if (msgEl) {
+          msgEl.className = 'status-msg err';
+          msgEl.textContent = `Save failed: ${error.message}`;
+        }
         return;
       }
 
@@ -751,10 +742,72 @@
       );
 
       refreshParticipantDropdown();
-      const updatedMsgEl = document.getElementById('saveStatusMsg');
+      const updatedMsgEl = document.getElementById(`saveStatusMsg_${entryId}`);
       if (updatedMsgEl) {
         updatedMsgEl.className = 'status-msg ok';
-        updatedMsgEl.textContent = checked ? 'Saved: Coin marked as received.' : 'Saved: Coin marked as not received.';
+        updatedMsgEl.textContent = checked ? 'Saved: Distributed' : 'Saved: Not distributed';
+      }
+    }
+
+    async function saveAllYearsForPerson() {
+      if (isSaving || !selectedPersonKey) return;
+      const checkboxes = Array.from(document.querySelectorAll('input[type="checkbox"][data-entry-id]'));
+      if (checkboxes.length === 0) return;
+
+      isSaving = true;
+      const bulkBtn = document.getElementById('saveAllBtn');
+      const bulkMsg = document.getElementById('bulkStatusMsg');
+      if (bulkBtn) bulkBtn.disabled = true;
+      if (bulkMsg) {
+        bulkMsg.className = 'status-msg';
+        bulkMsg.textContent = 'Saving all years...';
+      }
+
+      const updates = checkboxes.map(cb => {
+        const entryId = cb.getAttribute('data-entry-id');
+        const checked = Boolean(cb.checked);
+        const existing = allParticipants.find(p => String(p.id) === String(entryId));
+        const receivedAt = checked
+          ? (existing && existing.coin_received && existing.coin_received_at ? existing.coin_received_at : new Date().toISOString())
+          : null;
+
+        return { entryId, checked, receivedAt };
+      });
+
+      const results = await Promise.all(
+        updates.map(u =>
+          db.from('challenge_entries')
+            .update({ coin_received: u.checked, coin_received_at: u.receivedAt })
+            .eq('id', u.entryId)
+        )
+      );
+
+      isSaving = false;
+      if (bulkBtn) bulkBtn.disabled = false;
+
+      const failed = results.find(r => r.error);
+      if (failed) {
+        console.error('Error saving all years:', failed.error);
+        if (bulkMsg) {
+          bulkMsg.className = 'status-msg err';
+          bulkMsg.textContent = `Save failed: ${failed.error.message}`;
+        }
+        return;
+      }
+
+      const updateMap = new Map(updates.map(u => [String(u.entryId), u]));
+      allParticipants = allParticipants.map(item => {
+        const u = updateMap.get(String(item.id));
+        return u
+          ? { ...item, coin_received: u.checked, coin_received_at: u.receivedAt }
+          : item;
+      });
+
+      refreshParticipantDropdown();
+      const updatedBulkMsg = document.getElementById('bulkStatusMsg');
+      if (updatedBulkMsg) {
+        updatedBulkMsg.className = 'status-msg ok';
+        updatedBulkMsg.textContent = 'Saved all years.';
       }
     }
 
