@@ -364,7 +364,7 @@
 <body>
 
   <h2>Geocoin Challenge - Coin Distribution</h2>
-  <div class="subtitle">Select a participant to view their attempted years, goal progress, and coin receipt status</div>
+  <div class="subtitle">Select a participant and year to view goal progress and record coin receipt status</div>
 
   <section class="panel">
     <div class="selector-grid">
@@ -396,7 +396,7 @@
       </div>
 
       <div class="field-group">
-        <label for="yearSelect">Attempted Year</label>
+        <label for="yearSelect">Challenge Year</label>
         <select id="yearSelect" onchange="handleYearChange()" disabled>
           <option value="">—</option>
         </select>
@@ -415,7 +415,9 @@
 
     const CURRENT_YEAR = new Date().getFullYear();
     let allParticipants = [];
+    let allYears = [CURRENT_YEAR];
     let selectedPersonKey = '';
+    let selectedPersonName = '';
     let selectedYear = null;
     let isSaving = false;
 
@@ -430,9 +432,10 @@
     }
 
     async function loadParticipants() {
-      const [viewRes, entriesRes] = await Promise.all([
+      const [viewRes, entriesRes, coinsRes] = await Promise.all([
         db.from('v_live_scoreboard').select('*').order('person_name', { ascending: true }),
-        db.from('challenge_entries').select('id, coin_received, coin_received_at')
+        db.from('challenge_entries').select('id, target_year, coin_received, coin_received_at'),
+        db.from('coin_inventory').select('target_year')
       ]);
 
       if (viewRes.error) {
@@ -440,6 +443,22 @@
         document.getElementById('detailPanel').innerHTML = `<div class="empty-state">Error loading participants.</div>`;
         return;
       }
+
+      const yearsSet = new Set([CURRENT_YEAR]);
+      (viewRes.data || []).forEach(p => {
+        if (p.target_year != null) yearsSet.add(Number(p.target_year));
+      });
+      if (!entriesRes.error && Array.isArray(entriesRes.data)) {
+        entriesRes.data.forEach(row => {
+          if (row.target_year != null) yearsSet.add(Number(row.target_year));
+        });
+      }
+      if (!coinsRes.error && Array.isArray(coinsRes.data)) {
+        coinsRes.data.forEach(row => {
+          if (row.target_year != null) yearsSet.add(Number(row.target_year));
+        });
+      }
+      allYears = Array.from(yearsSet).sort((a, b) => b - a);
 
       const coinMap = new Map();
       if (!entriesRes.error && Array.isArray(entriesRes.data)) {
@@ -504,12 +523,18 @@
       if (people.length === 0) {
         selectEl.innerHTML = `<option value="">No participants found</option>`;
         selectedPersonKey = '';
-        refreshYearDropdownForParticipant();
+        selectedPersonName = '';
+        refreshYearDropdownForParticipant(true);
         return;
       }
 
-      if (!people.some(person => person.key === selectedPersonKey)) {
+      const personChanged = !people.some(person => person.key === selectedPersonKey);
+      if (personChanged) {
         selectedPersonKey = people[0].key;
+        selectedPersonName = people[0].name;
+      } else {
+        const matchedPerson = people.find(person => person.key === selectedPersonKey);
+        selectedPersonName = matchedPerson ? matchedPerson.name : selectedPersonName;
       }
 
       selectEl.innerHTML = people
@@ -524,15 +549,17 @@
         .join('');
 
       selectEl.value = selectedPersonKey;
-      refreshYearDropdownForParticipant();
+      refreshYearDropdownForParticipant(personChanged);
     }
 
     function handleParticipantSelectChange() {
       selectedPersonKey = document.getElementById('participantSelect').value || '';
-      refreshYearDropdownForParticipant();
+      const personEntry = allParticipants.find(p => normalizePersonKey(p.person_name) === selectedPersonKey);
+      selectedPersonName = personEntry ? String(personEntry.person_name || '').trim() : '';
+      refreshYearDropdownForParticipant(true);
     }
 
-    function refreshYearDropdownForParticipant() {
+    function refreshYearDropdownForParticipant(resetToPreferredYear = false) {
       const yearSelect = document.getElementById('yearSelect');
 
       if (!selectedPersonKey) {
@@ -547,32 +574,32 @@
         .filter(p => normalizePersonKey(p.person_name) === selectedPersonKey && p.target_year != null)
         .sort((a, b) => Number(b.target_year) - Number(a.target_year));
 
-      if (personEntries.length === 0) {
-        yearSelect.innerHTML = `<option value="">No years</option>`;
-        yearSelect.disabled = true;
-        selectedYear = null;
-        renderParticipantDetail(null);
-        return;
-      }
-
       const attemptedYears = Array.from(new Set(personEntries.map(e => Number(e.target_year))));
 
-      if (!attemptedYears.includes(Number(selectedYear))) {
-        selectedYear = attemptedYears.includes(CURRENT_YEAR) ? CURRENT_YEAR : attemptedYears[0];
+      if (resetToPreferredYear || !allYears.includes(Number(selectedYear))) {
+        if (attemptedYears.includes(CURRENT_YEAR)) {
+          selectedYear = CURRENT_YEAR;
+        } else if (attemptedYears.length > 0) {
+          selectedYear = attemptedYears[0];
+        } else {
+          selectedYear = allYears[0] || CURRENT_YEAR;
+        }
       }
 
       yearSelect.disabled = false;
-      yearSelect.innerHTML = attemptedYears
+      yearSelect.innerHTML = allYears
         .map(yr => {
           const entry = personEntries.find(e => Number(e.target_year) === yr);
-          const coinMark = entry && entry.coin_received ? ' ✓' : '';
-          return `<option value="${yr}">${yr}${coinMark}</option>`;
+          const statusSuffix = entry
+            ? (entry.coin_received ? ' (Attempted • Coin Given)' : ' (Attempted)')
+            : '';
+          return `<option value="${yr}">${yr}${escapeHtml(statusSuffix)}</option>`;
         })
         .join('');
 
       yearSelect.value = String(selectedYear);
 
-      const activeEntry = personEntries.find(e => Number(e.target_year) === Number(selectedYear)) || personEntries[0];
+      const activeEntry = personEntries.find(e => Number(e.target_year) === Number(selectedYear)) || null;
       renderParticipantDetail(activeEntry);
     }
 
@@ -586,8 +613,19 @@
 
     function renderParticipantDetail(p) {
       const panel = document.getElementById('detailPanel');
-      if (!p) {
+      if (!selectedPersonKey) {
         panel.innerHTML = `<div class="empty-state">Select a participant to view goal progress and record coin receipt.</div>`;
+        return;
+      }
+
+      if (!p) {
+        panel.innerHTML = `
+          <div class="participant-summary-top">
+            <div class="participant-title">${escapeHtml(selectedPersonName || 'Participant')} (${escapeHtml(String(selectedYear))})</div>
+            <span class="badge incomplete">No Entry for ${escapeHtml(String(selectedYear))}</span>
+          </div>
+          <div class="empty-state">${escapeHtml(selectedPersonName || 'This participant')} does not have a challenge entry recorded for ${escapeHtml(String(selectedYear))}. Select another year from the dropdown.</div>
+        `;
         return;
       }
 
@@ -731,6 +769,9 @@
 
     db.channel('public:challenge_entries_coin_payout')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'challenge_entries' }, () => {
+        if (!isSaving) loadParticipants();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'coin_inventory' }, () => {
         if (!isSaving) loadParticipants();
       })
       .subscribe();
