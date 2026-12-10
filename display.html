@@ -6,11 +6,33 @@
   <title>Live Challenge Scoreboard</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
+    * { box-sizing: border-box; }
     body { font-family: system-ui, sans-serif; max-width: 1400px; margin: 30px auto; padding: 0 20px; background: #0f172a; color: #f8fafc; }
     h2 { text-align: center; margin-bottom: 25px; color: #38bdf8; }
-    table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+
+    .table-wrap {
+      max-height: 70vh;
+      overflow: auto;
+      background: #1e293b;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+    }
+
+    table { width: 100%; border-collapse: separate; border-spacing: 0; background: #1e293b; }
     th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #334155; font-size: 0.85rem; vertical-align: middle; }
-    th { background: #334155; color: #f8fafc; font-weight: 600; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; }
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #334155;
+      color: #f8fafc;
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 0.75rem;
+      letter-spacing: 0.05em;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.25);
+    }
     tr:last-child td { border-bottom: none; }
     .status-bar { text-align: center; margin-bottom: 15px; font-size: 0.85rem; color: #94a3b8; }
     .live-dot { height: 10px; width: 10px; background-color: #22c55e; border-radius: 50%; display: inline-block; margin-right: 6px; box-shadow: 0 0 8px #22c55e; }
@@ -20,7 +42,7 @@
     .cat-title { font-weight: bold; color: #38bdf8; margin-bottom: 3px; }
     .attr-title-row .cat-title { margin-bottom: 0; }
     .cat-metrics { color: #94a3b8; font-size: 0.8rem; }
-    
+
     /* Variance Badge Styles */
     .variance-badge {
         display: inline-block;
@@ -51,23 +73,25 @@
     <span class="live-dot"></span> Listening for real-time updates...
   </div>
 
-  <table>
-    <thead>
-      <tr>
-        <th>Participant</th>
-        <th>Year</th>
-        <th>Me vs. Group Mean</th>
-        <th>Difficulty Level</th>
-        <th>Attribute Goal</th>
-        <th>Size/Type Goal</th>
-        <th>D/T Goal</th>
-        <th>Timing Goal</th>
-      </tr>
-    </thead>
-    <tbody id="scoreboardBody">
-      <!-- Populated dynamically -->
-    </tbody>
-  </table>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Participant</th>
+          <th>Year</th>
+          <th>Me vs. Group Mean</th>
+          <th>Difficulty Level</th>
+          <th>Attribute Goal</th>
+          <th>Size/Type Goal</th>
+          <th>D/T Goal</th>
+          <th>Timing Goal</th>
+        </tr>
+      </thead>
+      <tbody id="scoreboardBody">
+        <!-- Populated dynamically -->
+      </tbody>
+    </table>
+  </div>
 
   <script>
     const SUPABASE_URL = 'https://jnhchkwndzpsteisjsia.supabase.co';
