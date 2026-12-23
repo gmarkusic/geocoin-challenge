@@ -16,6 +16,7 @@
     .form-group { margin-bottom: 15px; }
     label { display: block; margin-bottom: 5px; font-weight: 500; }
     input, select { width: 100%; padding: 10px; border-radius: 4px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; box-sizing: border-box; }
+    input.field-error { border-color: #ef4444; box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.5); }
     select { cursor: pointer; }
     
     .input-with-button { display: flex; gap: 8px; }
@@ -136,15 +137,15 @@
     <hr style="border: 0; border-top: 1px solid #334155; margin: 20px 0;">
     <div class="form-group">
       <label for="finds1">2026 Total Finds:</label>
-      <input type="number" id="finds1" placeholder="e.g. 1200">
+      <input type="number" id="finds1" required min="0" placeholder="e.g. 1200">
     </div>
     <div class="form-group">
       <label for="finds2">2025 Total Finds:</label>
-      <input type="number" id="finds2" placeholder="e.g. 1500">
+      <input type="number" id="finds2" required min="0" placeholder="e.g. 1500">
     </div>
     <div class="form-group">
       <label for="finds3">2024 Total Finds:</label>
-      <input type="number" id="finds3" placeholder="e.g. 1100">
+      <input type="number" id="finds3" required min="0" placeholder="e.g. 1100">
     </div>
     <button type="submit">Save Station 1 Data</button>
   </form>
@@ -176,8 +177,17 @@
     const nameInput = document.getElementById('personName');
     const statusDiv = document.getElementById('verificationStatus');
     const targetYearSelect = document.getElementById('targetYear');
+    const findsInputs = [
+      { el: document.getElementById('finds1'), year: '2026' },
+      { el: document.getElementById('finds2'), year: '2025' },
+      { el: document.getElementById('finds3'), year: '2024' }
+    ];
     const recentModal = document.getElementById('recentModal');
     const recentModalBody = document.getElementById('recentModalBody');
+
+    findsInputs.forEach(({ el }) => {
+      el.addEventListener('input', () => el.classList.remove('field-error'));
+    });
 
     function escapeHtml(str) {
       if (str == null) return '';
@@ -313,13 +323,29 @@
         msg.textContent = '⚠️ You must click "Project-GC Stats 🔍" to verify this exact name before saving!';
         return;
       }
+
+      const missingYears = [];
+      findsInputs.forEach(({ el, year }) => {
+        if (el.value.trim() === '') {
+          el.classList.add('field-error');
+          missingYears.push(year);
+        } else {
+          el.classList.remove('field-error');
+        }
+      });
+
+      if (missingYears.length > 0) {
+        msg.style.color = '#ef4444';
+        msg.textContent = `⚠️ Please enter total finds for: ${missingYears.join(', ')} before saving.`;
+        return;
+      }
       
       const { error } = await db.from('challenge_entries').insert([{
         person_name: currentName,
         target_year: parseInt(targetYearSelect.value),
-        finds_recent_1: parseInt(document.getElementById('finds1').value) || 0,
-        finds_recent_2: parseInt(document.getElementById('finds2').value) || 0,
-        finds_recent_3: parseInt(document.getElementById('finds3').value) || 0
+        finds_recent_1: parseInt(findsInputs[0].el.value, 10),
+        finds_recent_2: parseInt(findsInputs[1].el.value, 10),
+        finds_recent_3: parseInt(findsInputs[2].el.value, 10)
       }]);
 
       if (error) {
@@ -333,6 +359,7 @@
         msg.style.color = '#22c55e';
         msg.textContent = 'Successfully saved participant baseline!';
         document.getElementById('p1Form').reset();
+        findsInputs.forEach(({ el }) => el.classList.remove('field-error'));
         lastVerifiedName = '';
         statusDiv.textContent = '⚠️ Name must be verified via Project-GC before saving.';
         statusDiv.className = 'status-unverified';
