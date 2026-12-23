@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Geocoin Challenge - Sample Progress Dashboard</title>
+  <style>
+    :root {
+      --bg-color: #0f172a;
+      --card-bg: #1e293b;
+      --border-color: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+    }
+
+    body { font-family: system-ui, sans-serif; max-width: 1200px; margin: 0 auto; padding: 14px; background: var(--bg-color); color: var(--text-main); box-sizing: border-box; font-size: 16px; }
+    h2 { text-align: center; color: var(--accent); font-size: 1.6rem; margin: 10px 0 15px 0; }
+    .status-bar { text-align: center; margin-bottom: 15px; font-size: 0.9rem; color: var(--text-muted); }
+    .live-dot { height: 10px; width: 10px; background-color: var(--success); border-radius: 50%; display: inline-block; margin-right: 6px; box-shadow: 0 0 8px var(--success); }
+
+    /* Top Breakdown Section: Participants & Available Coins by Year */
+    .top-year-breakdown { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 16px; margin-bottom: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+    .top-breakdown-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 12px; }
+    .top-breakdown-header h3 { margin: 0; font-size: 1rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; }
+    .top-breakdown-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .top-breakdown-totals { font-size: 0.85rem; color: var(--text-muted); }
+    .clear-year-btn { background: var(--bg-color); color: var(--accent); border: 1px solid var(--accent); border-radius: 6px; padding: 4px 10px; font-size: 0.78rem; font-weight: 600; cursor: pointer; display: none; }
+    .clear-year-btn:hover { background: var(--accent); color: var(--bg-color); }
+    .year-breakdown-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .year-breakdown-item { background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 14px; cursor: pointer; transition: border-color 0.2s, transform 0.15s, background-color 0.2s; }
+    .year-breakdown-item:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .year-breakdown-item.selected { border-color: var(--accent); background: rgba(56, 189, 248, 0.1); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45); }
+    .year-item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .year-badge { font-weight: 700; font-size: 1.05rem; color: var(--text-main); }
+    .coin-avail-pill { font-size: 0.78rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(56, 189, 248, 0.15); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35); }
+    .coin-avail-pill.low { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border-color: rgba(245, 158, 11, 0.4); }
+    .year-metric-row { display: flex; justify-content: space-between; font-size: 0.9rem; color: var(--text-muted); margin-top: 4px; }
+    .year-metric-row strong { color: var(--text-main); }
+    .year-metric-row strong.finished-count { color: #4ade80; }
+
+    /* Search & Filter Bar */
+    .filter-bar { display: flex; flex-direction: column; gap: 12px; margin-bottom: 15px; background: var(--card-bg); padding: 14px; border-radius: 10px; border: 1px solid var(--border-color); }
+    .search-input-wrap { position: relative; width: 100%; display: flex; align-items: center; }
+    .filter-bar input[type="text"] { background: var(--bg-color); border: 1px solid var(--border-color); color: var(--text-main); padding: 12px 38px 12px 14px; border-radius: 8px; font-size: 1rem; width: 100%; box-sizing: border-box; outline: none; }
+    .filter-bar input[type="text"]:focus { border-color: var(--accent); }
+    .clear-search-btn { position: absolute; right: 10px; background: transparent; border: none; color: var(--text-muted); font-size: 1.15rem; line-height: 1; width: 24px; height: 24px; border-radius: 50%; display: none; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: color 0.15s, background-color 0.15s; }
+    .clear-search-btn:hover { color: var(--text-main); background: rgba(148, 163, 184, 0.18); }
+    .clear-search-btn.visible { display: inline-flex; }
+    
+    .filter-btn-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+    .filter-btn { background: var(--bg-color); color: var(--text-muted); border: 1px solid var(--border-color); padding: 12px 8px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; text-align: center; cursor: pointer; transition: all 0.2s; }
+    .filter-btn.active { background: #0284c7; color: white; border-color: #0284c7; }
+
+    /* Goal Filter Frame */
+    .goal-filter-frame { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px; margin-bottom: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.25); }
+    .goal-filter-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .goal-filter-header h3 { margin: 0; font-size: 0.85rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; }
+    .reset-goals-btn { background: var(--bg-color); color: var(--accent); border: 1px solid var(--accent); border-radius: 6px; padding: 5px 10px; font-size: 0.78rem; font-weight: 600; cursor: pointer; display: none; transition: background-color 0.15s, color 0.15s; }
+    .reset-goals-btn:hover { background: var(--accent); color: var(--bg-color); }
+    .reset-goals-btn.visible { display: inline-block; }
+    .goal-filter-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .goal-filter-item { display: flex; flex-direction: column; gap: 5px; }
+    .goal-filter-item label { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .goal-filter-item select {
+      color-scheme: dark;
+      background-color: var(--bg-color);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      outline: none;
+      cursor: pointer;
+    }
+    .goal-filter-item select option { background-color: #0f172a; color: #f8fafc; }
+    .goal-filter-item select:focus { border-color: var(--accent); }
+    .goal-filter-item select.active-goal-select { border-color: var(--accent); background-color: #102a43; color: var(--text-main); }
+
+    /* Participant Cards */
+    .participant-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 16px; margin-bottom: 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+    .participant-card.is-complete { border-color: var(--success); background: linear-gradient(135deg, var(--card-bg) 0%, rgba(34, 197, 94, 0.08) 100%); }
+
+    .card-header { display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 12px; }
+    .header-top { display: flex; justify-content: space-between; align-items: center; }
+    .participant-name { font-size: 1.25rem; font-weight: bold; color: var(--accent); }
+    .meta-info { font-size: 0.85rem; color: var(--text-muted); }
+
+    /* Badge styles */
+    .badge { font-size: 0.75rem; font-weight: bold; padding: 5px 10px; border-radius: 10px; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }
+    .badge.pending { background: var(--border-color); color: var(--text-muted); }
+    .badge.complete { background: var(--success); color: #0f172a; box-shadow: 0 0 8px rgba(34, 197, 94, 0.4); }
+
+    /* Goals Grid */
+    .goals-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .goal-box { background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; }
+    .goal-title { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px; display: flex; justify-content: space-between; text-transform: uppercase; }
+    .goal-name-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .goal-name { color: var(--text-main); font-weight: 600; font-size: 0.95rem; }
+    .attr-icon-fallback { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; color: var(--accent); flex-shrink: 0; }
+    .goal-stats { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; display: flex; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
+
+    .progress-bar-container { background: var(--border-color); border-radius: 4px; height: 8px; overflow: hidden; width: 100%; }
+    .progress-bar { background: var(--accent); height: 100%; width: 0%; transition: width 0.4s ease; }
+
+    .goal-box.completed { border-color: var(--success); background: rgba(34, 197, 94, 0.05); }
+    .goal-box.completed .progress-bar { background: var(--success); }
+    .goal-box.completed .goal-name { color: #4ade80; }
+    .goal-box.completed .attr-icon-fallback { color: #4ade80; }
+
+    .no-data { text-align: center; padding: 40px; color: var(--text-muted); font-size: 1rem; }
+
+    /* Tablet and Desktop Scaling */
+    @media (min-width: 640px) {
+      body { padding: 25px; }
+      h2 { font-size: 2rem; }
+      .filter-bar { flex-direction: row; justify-content: space-between; align-items: center; }
+      .search-input-wrap { width: 260px; }
+      .filter-btn-group { width: auto; display: flex; gap: 10px; }
+      .filter-btn { padding: 10px 16px; font-size: 0.9rem; }
+      .goal-filter-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+      .goals-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    }
+
+    @media (min-width: 1024px) {
+      .goal-filter-grid { grid-template-columns: repeat(4, 1fr); }
+      .goals-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+  <h2>2027 Annual Geocoin Challenge - SAMPLE DATA</h2>
+  <div class="status-bar">
+    <span class="live-dot"></span> Demo mode &bull; 10 sample participants loaded locally
+  </div>
+
+  <!-- Top Breakdown: Participants by Year & Available Coins -->
+  <section class="top-year-breakdown" id="yearCoinBreakdown">
+    <div class="top-breakdown-header">
+      <h3>Participants &amp; Available Coins by Year</h3>
+      <div class="top-breakdown-meta">
+        <span class="top-breakdown-totals" id="yearCoinTotals">Loading year breakdown...</span>
+        <button type="button" class="clear-year-btn" id="clearYearBtn" onclick="clearYearFilter()">Show All Years</button>
+      </div>
+    </div>
+    <div class="year-breakdown-grid" id="yearCoinGrid"></div>
+  </section>
+
+  <!-- Search & Filter Bar -->
+  <div class="filter-bar">
+    <div class="search-input-wrap">
+      <input
+        type="text"
+        id="searchInput"
+        placeholder="Search participant name..."
+        oninput="handleSearchInput()"
+        onkeydown="if (event.key === 'Escape') { clearSearchInput(); }"
+      >
+      <button
+        type="button"
+        class="clear-search-btn"
+        id="clearSearchBtn"
+        aria-label="Clear participant search"
+        title="Clear search"
+        onclick="clearSearchInput()"
+      >&times;</button>
+    </div>
+    <div class="filter-btn-group">
+      <button class="filter-btn active" onclick="setFilter('all', this)">All</button>
+      <button class="filter-btn" onclick="setFilter('completed', this)">Complete</button>
+      <button class="filter-btn" onclick="setFilter('inprogress', this)">Working</button>
+    </div>
+  </div>
+
+  <!-- Goal Filter Frame -->
+  <section class="goal-filter-frame" id="goalFilterFrame">
+    <div class="goal-filter-header">
+      <h3>Filter by Specific Goals</h3>
+      <button type="button" class="reset-goals-btn" id="resetGoalsBtn" onclick="clearGoalFilters()">Reset Goal Filters</button>
+    </div>
+    <div class="goal-filter-grid">
+      <div class="goal-filter-item">
+        <label for="goalFilterSize">Size/Type Goal</label>
+        <select id="goalFilterSize" onchange="handleGoalFilterChange()">
+          <option value="">All Size/Type Goals</option>
+        </select>
+      </div>
+      <div class="goal-filter-item">
+        <label for="goalFilterDt">D/T Goal</label>
+        <select id="goalFilterDt" onchange="handleGoalFilterChange()">
+          <option value="">All D/T Goals</option>
+        </select>
+      </div>
+      <div class="goal-filter-item">
+        <label for="goalFilterTiming">Timing Goal</label>
+        <select id="goalFilterTiming" onchange="handleGoalFilterChange()">
+          <option value="">All Timing Goals</option>
+        </select>
+      </div>
+      <div class="goal-filter-item">
+        <label for="goalFilterAttr">Attribute Goal</label>
+        <select id="goalFilterAttr" onchange="handleGoalFilterChange()">
+          <option value="">All Attribute Goals</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <div id="dashboardContainer"></div>
+
+  <script>
+    // Sample coin inventory
+    const cachedCoinInventory = [
+      { target_year: 2026, total_available: 4 },
+      { target_year: 2027, total_available: 18 }
+    ];
+
+    // 10 sample participants
+    const cachedParticipants = [
+      {
+        person_name: 'TrailBlazerOH',
+        target_year: 2027,
+        p3_completed: true,
+        is_red_ball: false,
+        effective_multiplier: 3,
+        updated_at: '2026-12-20T14:22:00Z',
+        size_name: 'Regular', start_count_size: 410, current_count_size: 416, size_target_value: 416,
+        dt_name: 'D3.0 / T2.5', start_count_dt: 28, current_count_dt: 34, dt_target_value: 34,
+        timing_name: 'March', start_count_timing: 112, current_count_timing: 118, timing_target_value: 118,
+        attr_name: 'Tree Climbing', start_count_attr: 19, current_count_attr: 22, attr_target_value: 25,
+        goals_completed_count: 3, is_complete: true
+      },
+      {
+        person_name: 'BuckeyeFinder',
+        target_year: 2027,
+        p3_completed: true,
+        is_red_ball: false,
+        effective_multiplier: 2,
+        updated_at: '2026-12-21T09:15:00Z',
+        size_name: 'Small', start_count_size: 850, current_count_size: 854, size_target_value: 854,
+        dt_name: 'D2.0 / T2.0', start_count_dt: 140, current_count_dt: 142, dt_target_value: 144,
+        timing_name: 'June', start_count_timing: 74, current_count_timing: 76, timing_target_value: 78,
+        attr_name: 'Dog Friendly', start_count_attr: 305, current_count_attr: 309, attr_target_value: 309,
+        goals_completed_count: 2, is_complete: false
+      },
+      {
+        person_name: 'AmmoCanAnnie',
+        target_year: 2027,
+        p3_completed: true,
+        is_red_ball: true,
+        effective_multiplier: 10,
+        updated_at: '2026-12-19T18:45:00Z',
+        size_name: 'Large', start_count_size: 62, current_count_size: 65, size_target_value: 72,
+        dt_name: 'D4.0 / T4.0', start_count_dt: 9, current_count_dt: 11, dt_target_value: 19,
+        timing_name: 'October', start_count_timing: 88, current_count_timing: 91, timing_target_value: 98,
+        attr_name: 'Night Cache', start_count_attr: 14, current_count_attr: 16, attr_target_value: 24,
+        goals_completed_count: 0, is_complete: true
+      },
+      {
+        person_name: 'PineTreePete',
+        target_year: 2027,
+        p3_completed: true,
+        is_red_ball: false,
+        effective_multiplier: 4,
+        updated_at: '2026-12-22T11:30:00Z',
+        size_name: 'Micro', start_count_size: 1200, current_count_size: 1208, size_target_value: 1208,
+        dt_name: 'D1.5 / T3.5', start_count_dt: 33, current_count_dt: 37, dt_target_value: 41,
+        timing_name: 'January', start_count_timing: 45, current_count_timing: 49, timing_target_value: 53,
+        attr_name: 'Scenic View', start_count_attr: 91, current_count_attr: 94, attr_target_value: 99,
+        goals_completed_count: 1, is_complete: false
+      },
+      {
+        person_name: 'CompassRose',
+        target_year: 2027,
+        p3_completed: true,
+        is_red_ball: false,
+        effective_multiplier: 3,
+        updated_at: '2026-12-18T16:10:00Z',
+        size_name: 'Regular', start_count_size: 275, current_count_size: 279, size_target_value: 281,
+        dt_name: 'D2.5 / T1.5', start_count_dt: 118, current_count_dt: 124, dt_target_value: 124,
+        timing_name: 'May', start_count_timing: 63, current_count_timing: 69, timing_target_value: 69,
+        attr_name: 'Park and Grab', start_count_attr: 202, current_count_attr: 208, attr_target_value: 208,
+        goals_completed_count: 3, is_complete: true
+      },
+      {
+        person_name: 'MysterySolver42',
+        target_year: 2027,
+        p3_completed: true,
+        is_red_ball: false,
+        effective_multiplier: 5,
+        updated_at: null,
+        size_name: 'Unknown / Mystery', start_count_size: 310, current_count_size: 310, size_target_value: 320,
+        dt_name: 'D3.5 / T1.5', start_count_dt: 40, current_count_dt: 40, dt_target_value: 50,
+        timing_name: 'September', start_count_timing: 55, current_count_timing: 55, timing_target_value: 65,
+        attr_name: 'Field Puzzle', start_count_attr: 27, current_count_attr: 27, attr_target_value: 37,
+        goals_completed_count: 0, is_complete: false
+      },
+      {
+        person_name: 'LakeErieSeeker',
+        target_year: 2026,
+        p3_completed: true,
+        is_red_ball: false,
+        effective_multiplier: 2,
+        updated_at: '2026-12-15T10:05:00Z',
+        size_name: 'Small', start_count_size: 510, current_count_size: 514, size_target_value: 514,
+        dt_name: 'D2.0 / T2.0', start_count_dt: 92, current_count_dt: 96, dt_target_value: 96,
+        timing_name: 'August', start_count_timing: 71, current_count_timing: 73, timing_target_value: 75,
+        attr_name: 'Boat Required', start_count_attr: 8, current_count_attr: 12, attr_target_value: 12,
+        goals_completed_count: 3, is_complete: true
+      },
+      {
+        person_name: 'GeohoundDan',
+        target_year: 2026,
+        p3_completed: true,
+        is_red_ball: false,
+        effective_multiplier: 3,
+        updated_at: '2026-12-21T20:40:00Z',
+        size_name: 'Regular', start_count_size: 190, current_count_size: 194, size_target_value: 196,
+        dt_name: 'D3.0 / T2.5', start_count_dt: 15, current_count_dt: 17, dt_target_value: 21,
+        timing_name: 'April', start_count_timing: 39, current_count_timing: 45, timing_target_value: 45,
+        attr_name: 'Dog Friendly', start_count_attr: 120, current_count_attr: 124, attr_target_value: 126,
+        goals_completed_count: 1, is_complete: false
+      },
+      {
+        person_name: 'NightOwlCaching',
+        target_year: 2027,
+        p3_completed: true,
+        is_red_ball: false,
+        effective_multiplier: 3,
+        updated_at: '2026-12-22T22:12:00Z',
+        size_name: 'Micro', start_count_size: 640, current_count_size: 643, size_target_value: 646,
+        dt_name: 'D2.5 / T3.0', start_count_dt: 22, current_count_dt: 28, dt_target_value: 28,
+        timing_name: 'November', start_count_timing: 31, current_count_timing: 35, timing_target_value: 37,
+        attr_name: 'Night Cache', start_count_attr: 11, current_count_attr: 17, attr_target_value: 17,
+        goals_completed_count: 2, is_complete: false
+      },
+      {
+        person_name: 'CuyahogaWalker',
+        target_year: 2026,
+        p3_completed: true,
+        is_red_ball: false,
+        effective_multiplier: 2,
+        updated_at: '2026-12-17T13:55:00Z',
+        size_name: 'Large', start_count_size: 48, current_count_size: 51, size_target_value: 52,
+        dt_name: 'D1.5 / T2.0', start_count_dt: 165, current_count_dt: 169, dt_target_value: 169,
+        timing_name: 'July', start_count_timing: 94, current_count_timing: 98, timing_target_value: 98,
+        attr_name: 'Scenic View', start_count_attr: 60, current_count_attr: 64, attr_target_value: 64,
+        goals_completed_count: 3, is_complete: true
+      }
+    ];
+
+    let currentFilter = 'all';
+    let selectedYear = null;
+    let selectedGoals = { size: '', dt: '', timing: '', attr: '' };
+
+    const MONTH_INDEX = {
+      jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3,
+      apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7,
+      aug: 8, august: 8, sep: 9, sept: 9, september: 9,
+      oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
+    };
+
+    function getChronologicalSortKey(rawLabel) {
+      const text = String(rawLabel || '').trim();
+      if (!text) return null;
+      const lower = text.toLowerCase();
+      if (MONTH_INDEX[lower]) return MONTH_INDEX[lower] * 100;
+      return null;
+    }
+
+    function compareGoalValues(a, b, key) {
+      if (key === 'timing') {
+        const keyA = getChronologicalSortKey(a);
+        const keyB = getChronologicalSortKey(b);
+        if (keyA !== null && keyB !== null) return keyA - keyB;
+        if (keyA !== null) return -1;
+        if (keyB !== null) return 1;
+      }
+      return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+    }
+
+    function isGoalCompleted(currentVal, targetVal) {
+      const current = Number(currentVal) || 0;
+      const target = Number(targetVal) || 0;
+      return target > 0 && current >= target;
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function populateGoalFilterDropdowns(allParticipants) {
+      const activeRows = (allParticipants || []).filter(p => p.p3_completed === true);
+      const configs = [
+        { key: 'size', selectId: 'goalFilterSize', defaultLabel: 'All Size/Type Goals', field: 'size_name' },
+        { key: 'dt', selectId: 'goalFilterDt', defaultLabel: 'All D/T Goals', field: 'dt_name' },
+        { key: 'timing', selectId: 'goalFilterTiming', defaultLabel: 'All Timing Goals', field: 'timing_name' },
+        { key: 'attr', selectId: 'goalFilterAttr', defaultLabel: 'All Attribute Goals', field: 'attr_name' }
+      ];
+
+      configs.forEach(cfg => {
+        const selectEl = document.getElementById(cfg.selectId);
+        const uniqueValues = Array.from(
+          new Set(activeRows.map(p => (p[cfg.field] || '').trim()).filter(Boolean))
+        ).sort((a, b) => compareGoalValues(a, b, cfg.key));
+
+        selectEl.innerHTML = `<option value="">${escapeHtml(cfg.defaultLabel)}</option>` +
+          uniqueValues.map(val => `<option value="${escapeHtml(val)}">${escapeHtml(val)}</option>`).join('');
+      });
+
+      syncGoalFilterControls();
+    }
+
+    function syncGoalFilterControls() {
+      const hasAnyGoalFilter = Object.values(selectedGoals).some(Boolean);
+      document.getElementById('resetGoalsBtn').classList.toggle('visible', hasAnyGoalFilter);
+
+      [
+        { key: 'size', id: 'goalFilterSize' },
+        { key: 'dt', id: 'goalFilterDt' },
+        { key: 'timing', id: 'goalFilterTiming' },
+        { key: 'attr', id: 'goalFilterAttr' }
+      ].forEach(({ key, id }) => {
+        document.getElementById(id).classList.toggle('active-goal-select', Boolean(selectedGoals[key]));
+      });
+    }
+
+    function handleGoalFilterChange() {
+      selectedGoals.size = document.getElementById('goalFilterSize').value;
+      selectedGoals.dt = document.getElementById('goalFilterDt').value;
+      selectedGoals.timing = document.getElementById('goalFilterTiming').value;
+      selectedGoals.attr = document.getElementById('goalFilterAttr').value;
+      syncGoalFilterControls();
+      applyFilterAndRender();
+    }
+
+    function clearGoalFilters() {
+      selectedGoals = { size: '', dt: '', timing: '', attr: '' };
+      ['goalFilterSize', 'goalFilterDt', 'goalFilterTiming', 'goalFilterAttr'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      syncGoalFilterControls();
+      applyFilterAndRender();
+    }
+
+    function toggleYearFilter(yearStr) {
+      selectedYear = (selectedYear === yearStr) ? null : yearStr;
+      renderTopYearCoinBreakdown(cachedParticipants, cachedCoinInventory);
+      applyFilterAndRender();
+    }
+
+    function clearYearFilter() {
+      selectedYear = null;
+      renderTopYearCoinBreakdown(cachedParticipants, cachedCoinInventory);
+      applyFilterAndRender();
+    }
+
+    function syncClearSearchButton() {
+      const input = document.getElementById('searchInput');
+      document.getElementById('clearSearchBtn').classList.toggle('visible', input.value.length > 0);
+    }
+
+    function handleSearchInput() {
+      syncClearSearchButton();
+      applyFilterAndRender();
+    }
+
+    function clearSearchInput() {
+      const input = document.getElementById('searchInput');
+      input.value = '';
+      syncClearSearchButton();
+      applyFilterAndRender();
+      input.focus();
+    }
+
+    function renderTopYearCoinBreakdown(allParticipants, coinRows) {
+      const gridEl = document.getElementById('yearCoinGrid');
+      const totalsEl = document.getElementById('yearCoinTotals');
+      const clearBtn = document.getElementById('clearYearBtn');
+
+      const yearStats = new Map();
+      coinRows.forEach(row => {
+        const yr = String(row.target_year);
+        const entry = yearStats.get(yr) || { year: yr, participants: 0, finished: 0, availableCoins: 0 };
+        entry.availableCoins += Number(row.total_available) || 0;
+        yearStats.set(yr, entry);
+      });
+
+      allParticipants.forEach(p => {
+        const yr = String(p.target_year);
+        const entry = yearStats.get(yr) || { year: yr, participants: 0, finished: 0, availableCoins: 0 };
+        entry.participants += 1;
+        if (p.is_complete === true) entry.finished += 1;
+        yearStats.set(yr, entry);
+      });
+
+      const sortedYears = Array.from(yearStats.values())
+        .filter(item => item.availableCoins > 0)
+        .sort((a, b) => Number(a.year) - Number(b.year));
+
+      clearBtn.style.display = selectedYear ? 'inline-block' : 'none';
+
+      let grandParticipants = 0, grandFinished = 0, grandCoins = 0;
+      gridEl.innerHTML = sortedYears.map(item => {
+        grandParticipants += item.participants;
+        grandFinished += item.finished;
+        grandCoins += item.availableCoins;
+
+        const pillClass = item.availableCoins <= 5 ? 'coin-avail-pill low' : 'coin-avail-pill';
+        const isSelected = selectedYear === item.year;
+
+        return `
+          <div class="year-breakdown-item ${isSelected ? 'selected' : ''}" onclick="toggleYearFilter('${escapeHtml(item.year)}')">
+            <div class="year-item-head">
+              <span class="year-badge">${escapeHtml(item.year)}</span>
+              <span class="${pillClass}">${item.availableCoins} Available</span>
+            </div>
+            <div class="year-metric-row"><span>Participants</span><strong>${item.participants}</strong></div>
+            <div class="year-metric-row"><span>Participants Finished</span><strong class="finished-count">${item.finished}</strong></div>
+            <div class="year-metric-row"><span>Coins Available</span><strong>${item.availableCoins}</strong></div>
+          </div>
+        `;
+      }).join('');
+
+      const filterSuffix = selectedYear ? ` • Filtered: ${selectedYear}` : '';
+      totalsEl.textContent = `Total: ${grandParticipants} participant(s) • ${grandFinished} finished • ${grandCoins} coin(s) available${filterSuffix}`;
+    }
+
+    function setFilter(filterType, btnElement) {
+      currentFilter = filterType;
+      document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+      btnElement.classList.add('active');
+      applyFilterAndRender();
+    }
+
+    function applyFilterAndRender() {
+      syncClearSearchButton();
+      syncGoalFilterControls();
+      let participants = cachedParticipants.filter(p => p.p3_completed === true);
+
+      if (selectedYear) participants = participants.filter(p => String(p.target_year) === selectedYear);
+      if (currentFilter === 'completed') participants = participants.filter(p => p.is_complete === true);
+      else if (currentFilter === 'inprogress') participants = participants.filter(p => p.is_complete !== true);
+
+      if (selectedGoals.size) {
+        participants = participants.filter(p => p.size_name === selectedGoals.size && !isGoalCompleted(p.current_count_size, p.size_target_value));
+      }
+      if (selectedGoals.dt) {
+        participants = participants.filter(p => p.dt_name === selectedGoals.dt && !isGoalCompleted(p.current_count_dt, p.dt_target_value));
+      }
+      if (selectedGoals.timing) {
+        participants = participants.filter(p => p.timing_name === selectedGoals.timing && !isGoalCompleted(p.current_count_timing, p.timing_target_value));
+      }
+      if (selectedGoals.attr) {
+        participants = participants.filter(p => p.attr_name === selectedGoals.attr && !isGoalCompleted(p.current_count_attr, p.attr_target_value));
+      }
+
+      const searchTerm = document.getElementById('searchInput').value.trim().toLowerCase();
+      if (searchTerm) {
+        participants = participants.filter(p => (p.person_name || '').toLowerCase().includes(searchTerm));
+      }
+
+      renderDashboard(participants);
+    }
+
+    function getAttributeFallbackIcon(attrName) {
+      return `<span class="attr-icon-fallback" title="${escapeHtml(attrName || 'Attribute Goal')}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg></span>`;
+    }
+
+    function renderDashboard(participants) {
+      const container = document.getElementById('dashboardContainer');
+      container.innerHTML = '';
+
+      if (participants.length === 0) {
+        container.innerHTML = `<div class="no-data">No participants found matching your criteria.</div>`;
+        return;
+      }
+
+      participants.forEach(p => {
+        const goals = [
+          { label: 'Size/Type', name: p.size_name, current: p.current_count_size || 0, target: p.size_target_value || 0, start: p.start_count_size || 0, isAttribute: false },
+          { label: 'D/T Goal', name: p.dt_name, current: p.current_count_dt || 0, target: p.dt_target_value || 0, start: p.start_count_dt || 0, isAttribute: false },
+          { label: 'Timing Goal', name: p.timing_name, current: p.current_count_timing || 0, target: p.timing_target_value || 0, start: p.start_count_timing || 0, isAttribute: false },
+          { label: 'Attribute Goal', name: p.attr_name, current: p.current_count_attr || 0, target: p.attr_target_value || 0, start: p.start_count_attr || 0, isAttribute: true }
+        ];
+
+        const card = document.createElement('div');
+        card.className = `participant-card ${p.is_complete ? 'is-complete' : ''}`;
+
+        let lastUpdatedText = 'Never updated';
+        if (p.updated_at) {
+          const dateObj = new Date(p.updated_at);
+          lastUpdatedText = `Updated: ${dateObj.toLocaleDateString()} ${dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+        }
+
+        const goalsHtml = goals.map(g => {
+          const netProgress = Math.max(0, g.current - g.start);
+          const netTarget = Math.max(1, g.target - g.start);
+          const pct = Math.min(100, Math.round((netProgress / netTarget) * 100));
+          const isCompleted = isGoalCompleted(g.current, g.target);
+          const iconHtml = g.isAttribute ? getAttributeFallbackIcon(g.name) : '';
+
+          return `
+            <div class="goal-box ${isCompleted ? 'completed' : ''}">
+              <div class="goal-title">
+                <span>${g.label}</span>
+                <span>${isCompleted ? '✓ Done' : `${pct}%`}</span>
+              </div>
+              <div class="goal-name-row">
+                ${iconHtml}
+                <span class="goal-name">${escapeHtml(g.name || 'N/A')}</span>
+              </div>
+              <div class="goal-stats">
+                <span>Start: ${g.start}</span>
+                <span>Cur: ${g.current}</span>
+                <span>Tgt: ${Math.round(g.target)}</span>
+              </div>
+              <div class="progress-bar-container">
+                <div class="progress-bar" style="width: ${pct}%;"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        card.innerHTML = `
+          <div class="card-header">
+            <div class="header-top">
+              <span class="participant-name">${escapeHtml(p.person_name)}</span>
+              <span class="badge ${p.is_complete ? 'complete' : 'pending'}">${p.is_complete ? `✓ Complete (${p.goals_completed_count}/4)` : `${p.goals_completed_count}/4 Goals`}</span>
+            </div>
+            <div class="header-top">
+              <span class="meta-info">(${p.target_year}) &bull; Difficulty Level: ${p.is_red_ball ? '10x (Red Ball)' : p.effective_multiplier}</span>
+              <span class="meta-info">${lastUpdatedText}</span>
+            </div>
+          </div>
+          <div class="goals-grid">${goalsHtml}</div>
+        `;
+
+        container.appendChild(card);
+      });
+    }
+
+    populateGoalFilterDropdowns(cachedParticipants);
+    renderTopYearCoinBreakdown(cachedParticipants, cachedCoinInventory);
+    applyFilterAndRender();
+  </script>
+</body>
+</html>
+
