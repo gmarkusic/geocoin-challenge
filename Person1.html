@@ -7,7 +7,11 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body { font-family: system-ui, sans-serif; max-width: 600px; margin: 30px auto; padding: 20px; background: #0f172a; color: #f8fafc; }
-    h2 { color: #38bdf8; text-align: center; }
+    .header-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+    h2 { color: #38bdf8; margin: 0; }
+    .recent-btn { padding: 8px 14px; background: #334155; color: #38bdf8; border: 1px solid #38bdf8; border-radius: 4px; font-weight: 600; font-size: 0.85rem; cursor: pointer; white-space: nowrap; }
+    .recent-btn:hover { background: #38bdf8; color: #0f172a; }
+
     form { background: #1e293b; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
     .form-group { margin-bottom: 15px; }
     label { display: block; margin-bottom: 5px; font-weight: 500; }
@@ -26,11 +30,94 @@
     button[type="submit"] { width: 100%; padding: 12px; background: #2563eb; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; margin-top: 10px; }
     button[type="submit"]:hover { background: #1d4ed8; }
     #message { margin-top: 15px; text-align: center; font-weight: bold; }
+
+    /* Modal Styles */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.78);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      width: 100%;
+      max-width: 680px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 18px;
+      border-bottom: 1px solid #334155;
+    }
+    .modal-header h3 { margin: 0; color: #38bdf8; font-size: 1.05rem; }
+    .modal-close {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 1.4rem;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+    .modal-close:hover { color: #f8fafc; }
+    .modal-body {
+      padding: 14px 18px;
+      overflow-y: auto;
+    }
+    .recent-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    .recent-table th, .recent-table td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid #334155;
+    }
+    .recent-table th {
+      color: #94a3b8;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .recent-table tr:last-child td { border-bottom: none; }
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid #334155;
+      text-align: right;
+    }
+    .modal-footer button {
+      padding: 8px 16px;
+      background: #334155;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 4px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .modal-footer button:hover { background: #475569; }
+    .modal-status { text-align: center; color: #94a3b8; padding: 18px 0; font-size: 0.9rem; }
   </style>
 </head>
 <body>
 
-  <h2>Station 1: Entry Setup</h2>
+  <div class="header-row">
+    <h2>Station 1: Entry Setup</h2>
+    <button type="button" class="recent-btn" onclick="openRecentModal()">Last 10 Entries</button>
+  </div>
+
   <form id="p1Form">
     <div class="form-group">
       <label for="personName">Geocachers Name:</label>
@@ -63,6 +150,22 @@
   </form>
   <div id="message"></div>
 
+  <!-- Last 10 Entries Modal -->
+  <div id="recentModal" class="modal-backdrop" onclick="if (event.target === this) closeRecentModal();">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="recentModalTitle">
+      <div class="modal-header">
+        <h3 id="recentModalTitle">Last 10 Entries</h3>
+        <button type="button" class="modal-close" aria-label="Close" onclick="closeRecentModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="recentModalBody">
+        <div class="modal-status">Loading recent entries...</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" onclick="closeRecentModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const SUPABASE_URL = 'https://jnhchkwndzpsteisjsia.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
@@ -73,6 +176,70 @@
     const nameInput = document.getElementById('personName');
     const statusDiv = document.getElementById('verificationStatus');
     const targetYearSelect = document.getElementById('targetYear');
+    const recentModal = document.getElementById('recentModal');
+    const recentModalBody = document.getElementById('recentModalBody');
+
+    function escapeHtml(str) {
+      if (str == null) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    async function openRecentModal() {
+      recentModal.classList.add('open');
+      recentModalBody.innerHTML = '<div class="modal-status">Loading recent entries...</div>';
+
+      const { data, error } = await db
+        .from('challenge_entries')
+        .select('id, person_name, target_year, finds_recent_1, finds_recent_2, finds_recent_3')
+        .order('id', { ascending: false })
+        .limit(10);
+
+      if (error) {
+        console.error('Error loading recent entries:', error);
+        recentModalBody.innerHTML = `<div class="modal-status" style="color:#f87171;">Error loading entries: ${escapeHtml(error.message)}</div>`;
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        recentModalBody.innerHTML = '<div class="modal-status">No entries found yet.</div>';
+        return;
+      }
+
+      const rowsHtml = data.map(row => `
+        <tr>
+          <td><strong>${escapeHtml(row.person_name)}</strong></td>
+          <td>${escapeHtml(row.target_year)}</td>
+          <td>${row.finds_recent_1 ?? 0}</td>
+          <td>${row.finds_recent_2 ?? 0}</td>
+          <td>${row.finds_recent_3 ?? 0}</td>
+        </tr>
+      `).join('');
+
+      recentModalBody.innerHTML = `
+        <table class="recent-table">
+          <thead>
+            <tr>
+              <th>Geocacher</th>
+              <th>Year</th>
+              <th>2026</th>
+              <th>2025</th>
+              <th>2024</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+    }
+
+    function closeRecentModal() {
+      recentModal.classList.remove('open');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && recentModal.classList.contains('open')) {
+        closeRecentModal();
+      }
+    });
 
     // Fetch available target years from the coin_inventory table where is_available is true
     async function loadTargetYears() {
