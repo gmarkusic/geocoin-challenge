@@ -56,7 +56,7 @@
       flex-direction: column;
       box-shadow: 0 12px 30px rgba(0,0,0,0.5);
     }
-    .edit-modal-box { max-width: 500px; }
+    .edit-modal-box { max-width: 520px; }
     .modal-header {
       display: flex;
       justify-content: space-between;
@@ -152,7 +152,7 @@
 
   <div class="header-row">
     <h2>Station 1: Entry Setup</h2>
-    <button type="button" class="recent-btn" onclick="openRecentModal()">Entries History</button>
+    <button type="button" class="recent-btn" onclick="openRecentModal()">Pending Entries</button>
   </div>
 
   <form id="p1Form">
@@ -187,15 +187,15 @@
   </form>
   <div id="message"></div>
 
-  <!-- Entries History Modal (shows latest ~10 in view, scrollable through all) -->
+  <!-- Pending Entries Modal (only entries without Person 3 goals assigned) -->
   <div id="recentModal" class="modal-backdrop" onclick="if (event.target === this) closeRecentModal();">
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="recentModalTitle">
       <div class="modal-header">
-        <h3 id="recentModalTitle">Recent Entries (Scroll for All)</h3>
+        <h3 id="recentModalTitle">Entries Awaiting Goals (Scroll for All)</h3>
         <button type="button" class="modal-close" aria-label="Close" onclick="closeRecentModal()">&times;</button>
       </div>
       <div class="modal-body" id="recentModalBody">
-        <div class="modal-status">Loading entries...</div>
+        <div class="modal-status">Loading entries awaiting goals...</div>
       </div>
       <div class="modal-footer">
         <span class="entry-count-note" id="entriesCountNote"></span>
@@ -216,7 +216,10 @@
           <input type="hidden" id="editEntryId">
           <div class="form-group">
             <label for="editPersonName">Geocacher Name:</label>
-            <input type="text" id="editPersonName" required>
+            <div class="input-with-button">
+              <input type="text" id="editPersonName" required>
+              <button type="button" class="verify-btn" onclick="openProjectGCFromEdit()">Project-GC Stats 🔍</button>
+            </div>
           </div>
           <div class="form-group">
             <label for="editTargetYear">Target Coin Year:</label>
@@ -276,14 +279,32 @@
       return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
+    function openProjectGCFromEdit() {
+      const nameEl = document.getElementById('editPersonName');
+      const name = nameEl.value.trim();
+
+      if (!name) {
+        nameEl.classList.add('field-error');
+        editMessage.textContent = 'Please enter a Geocacher Name first to open Project-GC.';
+        return;
+      }
+
+      nameEl.classList.remove('field-error');
+      editMessage.textContent = '';
+
+      const profileUrl = `https://project-gc.com/ProfileStats/${encodeURIComponent(name)}`;
+      window.open(profileUrl, 'ProjectGCWindow', 'width=1100,height=850,scrollbars=yes,resizable=yes');
+    }
+
     async function openRecentModal() {
       recentModal.classList.add('open');
-      recentModalBody.innerHTML = '<div class="modal-status">Loading entries...</div>';
+      recentModalBody.innerHTML = '<div class="modal-status">Loading entries awaiting goals...</div>';
       entriesCountNote.textContent = '';
 
       const { data, error } = await db
         .from('challenge_entries')
-        .select('id, person_name, target_year, finds_recent_1, finds_recent_2, finds_recent_3')
+        .select('id, person_name, target_year, finds_recent_1, finds_recent_2, finds_recent_3, p3_completed')
+        .or('p3_completed.is.null,p3_completed.eq.false')
         .order('id', { ascending: false });
 
       if (error) {
@@ -295,7 +316,7 @@
       loadedEntries = data || [];
 
       if (loadedEntries.length === 0) {
-        recentModalBody.innerHTML = '<div class="modal-status">No entries found yet.</div>';
+        recentModalBody.innerHTML = '<div class="modal-status">No entries waiting for Person 3 goals.</div>';
         return;
       }
 
@@ -327,7 +348,7 @@
       `;
 
       const shownInView = Math.min(10, loadedEntries.length);
-      entriesCountNote.textContent = `Showing top ${shownInView} in view • ${loadedEntries.length} total entries`;
+      entriesCountNote.textContent = `Showing top ${shownInView} in view • ${loadedEntries.length} awaiting goals`;
     }
 
     function closeRecentModal() {
