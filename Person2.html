@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Station 2: Lottery & Multiplier</title>
+  <title>Station 2: Lottery & Difficulty Level</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body { font-family: system-ui, sans-serif; max-width: 600px; margin: 30px auto; padding: 20px; background: #0f172a; color: #f8fafc; }
@@ -24,39 +24,39 @@
 </head>
 <body>
 
-  <h2>Station 2: Lottery & Categories</h2>
+  <h2>Station 2: Lottery &amp; Categories</h2>
   <div class="status-bar">
     <span class="live-dot"></span> Listening for new participants from Station 1...
   </div>
 
   <form id="p2Form">
     <div class="form-group">
-      <label>Next Participant in Queue:</label>
+      <label for="entrySelect">Next Participant in Queue:</label>
       <select id="entrySelect" required><option value="">-- Waiting for entries --</option></select>
     </div>
     <div class="form-group">
-      <label>Attribute: [Range: 1–108]</label>
+      <label for="attrId">Attribute: [Range: 1–108]</label>
       <input type="number" id="attrId" min="1" max="108" required placeholder="Enter ID (1 - 108)">
     </div>
     <div class="form-group">
-      <label>Size/Type: [Range: 1–11]</label>
+      <label for="sizeId">Size/Type: [Range: 1–11]</label>
       <input type="number" id="sizeId" min="1" max="11" required placeholder="Enter ID (1 - 11)">
     </div>
     <div class="form-group">
-      <label>D/T: [Range: 1–99]</label>
+      <label for="dtId">D/T: [Range: 1–99]</label>
       <input type="number" id="dtId" min="1" max="99" required placeholder="Enter ID (1 - 99)">
     </div>
     <div class="form-group">
-      <label>Timing: [Range: 1–57]</label>
+      <label for="timingId">Timing: [Range: 1–57]</label>
       <input type="number" id="timingId" min="1" max="57" required placeholder="Enter ID (1 - 57)">
     </div>
     <div class="form-group">
-      <label>Manual Multiplier (1-10):</label>
-      <input type="number" id="multiplier" min="1" max="10" value="1">
+      <label for="multiplier">Difficulty Level (1-10):</label>
+      <input type="number" id="multiplier" min="1" max="10" required placeholder="Enter ID (1-10)">
     </div>
     <div class="checkbox-group">
       <input type="checkbox" id="isRedBall">
-      <label for="isRedBall" style="color: #ef4444; font-weight: bold;">Red Ball Pulled? (Locks 10x multiplier & makes goals optional)</label>
+      <label for="isRedBall" style="color: #ef4444; font-weight: bold;">Red Ball Pulled? (Sets Difficulty Level to 10 &amp; makes goals optional)</label>
     </div>
     <button type="submit" id="submitBtn">Update Lottery Results</button>
   </form>
@@ -127,10 +127,11 @@
         return;
       }
 
-      const attrVal = parseInt(document.getElementById('attrId').value);
-      const sizeVal = parseInt(document.getElementById('sizeId').value);
-      const dtVal = parseInt(document.getElementById('dtId').value);
-      const timingVal = parseInt(document.getElementById('timingId').value);
+      const attrVal = parseInt(document.getElementById('attrId').value, 10);
+      const sizeVal = parseInt(document.getElementById('sizeId').value, 10);
+      const dtVal = parseInt(document.getElementById('dtId').value, 10);
+      const timingVal = parseInt(document.getElementById('timingId').value, 10);
+      const difficultyVal = parseInt(document.getElementById('multiplier').value, 10);
 
       // Validation Checks
       if (attrVal < 1 || attrVal > 108) {
@@ -153,13 +154,18 @@
         msg.textContent = '⚠️ Timing ID must be between 1 and 57.';
         return;
       }
+      if (Number.isNaN(difficultyVal) || difficultyVal < 1 || difficultyVal > 10) {
+        msg.style.color = '#ef4444';
+        msg.textContent = '⚠️ Difficulty Level must be between 1 and 10.';
+        return;
+      }
 
       const { error } = await db.from('challenge_entries').update({
         attribute_goal_id: attrVal,
         size_type_goal_id: sizeVal,
         dt_goal_id: dtVal,
         timing_goal_id: timingVal,
-        manual_multiplier: parseInt(document.getElementById('multiplier').value),
+        manual_multiplier: difficultyVal,
         is_red_ball: document.getElementById('isRedBall').checked
       }).eq('id', id);
 
@@ -175,7 +181,7 @@
         document.getElementById('sizeId').value = '';
         document.getElementById('dtId').value = '';
         document.getElementById('timingId').value = '';
-        document.getElementById('multiplier').value = '1';
+        document.getElementById('multiplier').value = '';
         document.getElementById('isRedBall').checked = false;
 
         loadEntries();
