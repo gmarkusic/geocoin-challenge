@@ -7,11 +7,16 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body { font-family: system-ui, sans-serif; max-width: 600px; margin: 30px auto; padding: 20px; background: #0f172a; color: #f8fafc; }
-    h2 { color: #38bdf8; text-align: center; }
+    .header-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+    h2 { color: #38bdf8; margin: 0; }
+    .recent-btn { padding: 8px 14px; background: #334155; color: #38bdf8; border: 1px solid #38bdf8; border-radius: 4px; font-weight: 600; font-size: 0.85rem; cursor: pointer; white-space: nowrap; }
+    .recent-btn:hover { background: #38bdf8; color: #0f172a; }
+
     form { background: #1e293b; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
     .form-group { margin-bottom: 15px; }
     label { display: block; margin-bottom: 5px; font-weight: 500; }
     input, select { width: 100%; padding: 10px; border-radius: 4px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; box-sizing: border-box; }
+    input.field-error, select.field-error { border-color: #ef4444; box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.5); }
     select { cursor: pointer; }
     
     .input-with-button { display: flex; gap: 8px; }
@@ -26,11 +31,130 @@
     button[type="submit"] { width: 100%; padding: 12px; background: #2563eb; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; margin-top: 10px; }
     button[type="submit"]:hover { background: #1d4ed8; }
     #message { margin-top: 15px; text-align: center; font-weight: bold; }
+
+    /* Modal Styles */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.78);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    #editModal { z-index: 1010; }
+    .modal-box {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      width: 100%;
+      max-width: 760px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+    }
+    .edit-modal-box { max-width: 520px; }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 18px;
+      border-bottom: 1px solid #334155;
+    }
+    .modal-header h3 { margin: 0; color: #38bdf8; font-size: 1.05rem; }
+    .modal-close {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 1.4rem;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+    .modal-close:hover { color: #f8fafc; }
+    .modal-body {
+      padding: 14px 18px;
+      max-height: 440px;
+      overflow-y: auto;
+    }
+    .recent-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    .recent-table th, .recent-table td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid #334155;
+      vertical-align: middle;
+    }
+    .recent-table th {
+      position: sticky;
+      top: -14px;
+      background: #1e293b;
+      color: #94a3b8;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      z-index: 1;
+    }
+    .recent-table tr:last-child td { border-bottom: none; }
+    .edit-row-btn {
+      padding: 5px 10px;
+      background: #334155;
+      color: #38bdf8;
+      border: 1px solid #38bdf8;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .edit-row-btn:hover { background: #38bdf8; color: #0f172a; }
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid #334155;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .entry-count-note { font-size: 0.8rem; color: #94a3b8; }
+    .modal-footer button, .btn-secondary {
+      padding: 8px 16px;
+      background: #334155;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 4px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .modal-footer button:hover, .btn-secondary:hover { background: #475569; }
+    .btn-primary {
+      padding: 8px 16px;
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 4px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: #1d4ed8; }
+    .edit-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+    #editMessage { margin-top: 10px; font-size: 0.85rem; font-weight: 600; color: #f87171; min-height: 1.2em; }
+    .modal-status { text-align: center; color: #94a3b8; padding: 18px 0; font-size: 0.9rem; }
   </style>
 </head>
 <body>
 
-  <h2>Station 1: Entry Setup</h2>
+  <div class="header-row">
+    <h2>Station 1: Entry Setup</h2>
+    <button type="button" class="recent-btn" onclick="openRecentModal()">Pending Entries</button>
+  </div>
+
   <form id="p1Form">
     <div class="form-group">
       <label for="personName">Geocachers Name:</label>
@@ -49,19 +173,79 @@
     <hr style="border: 0; border-top: 1px solid #334155; margin: 20px 0;">
     <div class="form-group">
       <label for="finds1">2026 Total Finds:</label>
-      <input type="number" id="finds1" placeholder="e.g. 1200">
+      <input type="number" id="finds1" required min="0" placeholder="e.g. 1200">
     </div>
     <div class="form-group">
       <label for="finds2">2025 Total Finds:</label>
-      <input type="number" id="finds2" placeholder="e.g. 1500">
+      <input type="number" id="finds2" required min="0" placeholder="e.g. 1500">
     </div>
     <div class="form-group">
       <label for="finds3">2024 Total Finds:</label>
-      <input type="number" id="finds3" placeholder="e.g. 1100">
+      <input type="number" id="finds3" required min="0" placeholder="e.g. 1100">
     </div>
     <button type="submit">Save Station 1 Data</button>
   </form>
   <div id="message"></div>
+
+  <!-- Pending Entries Modal (only entries without Person 3 goals assigned) -->
+  <div id="recentModal" class="modal-backdrop" onclick="if (event.target === this) closeRecentModal();">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="recentModalTitle">
+      <div class="modal-header">
+        <h3 id="recentModalTitle">Entries Awaiting Goals (Scroll for All)</h3>
+        <button type="button" class="modal-close" aria-label="Close" onclick="closeRecentModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="recentModalBody">
+        <div class="modal-status">Loading entries awaiting goals...</div>
+      </div>
+      <div class="modal-footer">
+        <span class="entry-count-note" id="entriesCountNote"></span>
+        <button type="button" onclick="closeRecentModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Participant Modal -->
+  <div id="editModal" class="modal-backdrop" onclick="if (event.target === this) closeEditModal();">
+    <div class="modal-box edit-modal-box" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+      <div class="modal-header">
+        <h3 id="editModalTitle">Edit Participant Entry</h3>
+        <button type="button" class="modal-close" aria-label="Close" onclick="closeEditModal()">&times;</button>
+      </div>
+      <div class="modal-body" style="max-height: none;">
+        <form id="editForm" style="background: transparent; padding: 0; box-shadow: none;">
+          <input type="hidden" id="editEntryId">
+          <div class="form-group">
+            <label for="editPersonName">Geocacher Name:</label>
+            <div class="input-with-button">
+              <input type="text" id="editPersonName" required>
+              <button type="button" class="verify-btn" onclick="openProjectGCFromEdit()">Project-GC Stats 🔍</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="editTargetYear">Target Coin Year:</label>
+            <input type="number" id="editTargetYear" required min="2000" max="2100">
+          </div>
+          <div class="form-group">
+            <label for="editFinds1">2026 Total Finds:</label>
+            <input type="number" id="editFinds1" required min="0">
+          </div>
+          <div class="form-group">
+            <label for="editFinds2">2025 Total Finds:</label>
+            <input type="number" id="editFinds2" required min="0">
+          </div>
+          <div class="form-group">
+            <label for="editFinds3">2024 Total Finds:</label>
+            <input type="number" id="editFinds3" required min="0">
+          </div>
+          <div id="editMessage"></div>
+          <div class="edit-actions">
+            <button type="button" class="btn-secondary" onclick="closeEditModal()">Cancel</button>
+            <button type="submit" class="btn-primary" id="saveEditBtn">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
 
   <script>
     const SUPABASE_URL = 'https://jnhchkwndzpsteisjsia.supabase.co';
@@ -69,10 +253,215 @@
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     let lastVerifiedName = '';
+    let loadedEntries = [];
 
     const nameInput = document.getElementById('personName');
     const statusDiv = document.getElementById('verificationStatus');
     const targetYearSelect = document.getElementById('targetYear');
+    const findsInputs = [
+      { el: document.getElementById('finds1'), year: '2026' },
+      { el: document.getElementById('finds2'), year: '2025' },
+      { el: document.getElementById('finds3'), year: '2024' }
+    ];
+    const recentModal = document.getElementById('recentModal');
+    const recentModalBody = document.getElementById('recentModalBody');
+    const entriesCountNote = document.getElementById('entriesCountNote');
+    const editModal = document.getElementById('editModal');
+    const editForm = document.getElementById('editForm');
+    const editMessage = document.getElementById('editMessage');
+
+    findsInputs.forEach(({ el }) => {
+      el.addEventListener('input', () => el.classList.remove('field-error'));
+    });
+
+    function escapeHtml(str) {
+      if (str == null) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function openProjectGCFromEdit() {
+      const nameEl = document.getElementById('editPersonName');
+      const name = nameEl.value.trim();
+
+      if (!name) {
+        nameEl.classList.add('field-error');
+        editMessage.textContent = 'Please enter a Geocacher Name first to open Project-GC.';
+        return;
+      }
+
+      nameEl.classList.remove('field-error');
+      editMessage.textContent = '';
+
+      const profileUrl = `https://project-gc.com/ProfileStats/${encodeURIComponent(name)}`;
+      window.open(profileUrl, 'ProjectGCWindow', 'width=1100,height=850,scrollbars=yes,resizable=yes');
+    }
+
+    async function openRecentModal() {
+      recentModal.classList.add('open');
+      recentModalBody.innerHTML = '<div class="modal-status">Loading entries awaiting goals...</div>';
+      entriesCountNote.textContent = '';
+
+      const { data, error } = await db
+        .from('challenge_entries')
+        .select('id, person_name, target_year, finds_recent_1, finds_recent_2, finds_recent_3, p3_completed')
+        .or('p3_completed.is.null,p3_completed.eq.false')
+        .order('id', { ascending: false });
+
+      if (error) {
+        console.error('Error loading entries:', error);
+        recentModalBody.innerHTML = `<div class="modal-status" style="color:#f87171;">Error loading entries: ${escapeHtml(error.message)}</div>`;
+        return;
+      }
+
+      loadedEntries = data || [];
+
+      if (loadedEntries.length === 0) {
+        recentModalBody.innerHTML = '<div class="modal-status">No entries waiting for Person 3 goals.</div>';
+        return;
+      }
+
+      const rowsHtml = loadedEntries.map(row => `
+        <tr>
+          <td><strong>${escapeHtml(row.person_name)}</strong></td>
+          <td>${escapeHtml(row.target_year)}</td>
+          <td>${row.finds_recent_1 ?? 0}</td>
+          <td>${row.finds_recent_2 ?? 0}</td>
+          <td>${row.finds_recent_3 ?? 0}</td>
+          <td><button type="button" class="edit-row-btn" onclick="openEditModal(${row.id})">Edit</button></td>
+        </tr>
+      `).join('');
+
+      recentModalBody.innerHTML = `
+        <table class="recent-table">
+          <thead>
+            <tr>
+              <th>Geocacher</th>
+              <th>Year</th>
+              <th>2026</th>
+              <th>2025</th>
+              <th>2024</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+
+      const shownInView = Math.min(10, loadedEntries.length);
+      entriesCountNote.textContent = `Showing top ${shownInView} in view • ${loadedEntries.length} awaiting goals`;
+    }
+
+    function closeRecentModal() {
+      recentModal.classList.remove('open');
+    }
+
+    function openEditModal(entryId) {
+      const entry = loadedEntries.find(item => item.id === entryId);
+      if (!entry) return;
+
+      document.getElementById('editEntryId').value = entry.id;
+      document.getElementById('editPersonName').value = entry.person_name || '';
+      document.getElementById('editTargetYear').value = entry.target_year ?? '';
+      document.getElementById('editFinds1').value = entry.finds_recent_1 ?? 0;
+      document.getElementById('editFinds2').value = entry.finds_recent_2 ?? 0;
+      document.getElementById('editFinds3').value = entry.finds_recent_3 ?? 0;
+      editMessage.textContent = '';
+
+      ['editPersonName', 'editTargetYear', 'editFinds1', 'editFinds2', 'editFinds3'].forEach(id => {
+        document.getElementById(id).classList.remove('field-error');
+      });
+
+      editModal.classList.add('open');
+    }
+
+    function closeEditModal() {
+      editModal.classList.remove('open');
+      editMessage.textContent = '';
+    }
+
+    editForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      editMessage.textContent = '';
+
+      const id = document.getElementById('editEntryId').value;
+      const nameEl = document.getElementById('editPersonName');
+      const yearEl = document.getElementById('editTargetYear');
+      const f1El = document.getElementById('editFinds1');
+      const f2El = document.getElementById('editFinds2');
+      const f3El = document.getElementById('editFinds3');
+
+      const personName = nameEl.value.trim();
+      const targetYear = parseInt(yearEl.value, 10);
+      const findFields = [f1El, f2El, f3El];
+
+      let hasError = false;
+      if (!personName) {
+        nameEl.classList.add('field-error');
+        hasError = true;
+      } else {
+        nameEl.classList.remove('field-error');
+      }
+
+      if (Number.isNaN(targetYear)) {
+        yearEl.classList.add('field-error');
+        hasError = true;
+      } else {
+        yearEl.classList.remove('field-error');
+      }
+
+      findFields.forEach(el => {
+        const val = Number(el.value);
+        if (el.value.trim() === '' || Number.isNaN(val) || val < 0) {
+          el.classList.add('field-error');
+          hasError = true;
+        } else {
+          el.classList.remove('field-error');
+        }
+      });
+
+      if (hasError) {
+        editMessage.textContent = 'Please fill in all fields with valid non-negative numbers.';
+        return;
+      }
+
+      const saveBtn = document.getElementById('saveEditBtn');
+      saveBtn.disabled = true;
+
+      const { error } = await db
+        .from('challenge_entries')
+        .update({
+          person_name: personName,
+          target_year: targetYear,
+          finds_recent_1: parseInt(f1El.value, 10),
+          finds_recent_2: parseInt(f2El.value, 10),
+          finds_recent_3: parseInt(f3El.value, 10)
+        })
+        .eq('id', id);
+
+      saveBtn.disabled = false;
+
+      if (error) {
+        if (error.code === '23505' || error.message.includes('unique_cacher_per_year')) {
+          editMessage.textContent = 'This participant already has an entry for that target year.';
+        } else {
+          editMessage.textContent = 'Error saving changes: ' + error.message;
+        }
+        return;
+      }
+
+      closeEditModal();
+      await openRecentModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (editModal.classList.contains('open')) {
+          closeEditModal();
+        } else if (recentModal.classList.contains('open')) {
+          closeRecentModal();
+        }
+      }
+    });
 
     // Fetch available target years from the coin_inventory table where is_available is true
     async function loadTargetYears() {
@@ -146,13 +535,29 @@
         msg.textContent = '⚠️ You must click "Project-GC Stats 🔍" to verify this exact name before saving!';
         return;
       }
+
+      const missingYears = [];
+      findsInputs.forEach(({ el, year }) => {
+        if (el.value.trim() === '') {
+          el.classList.add('field-error');
+          missingYears.push(year);
+        } else {
+          el.classList.remove('field-error');
+        }
+      });
+
+      if (missingYears.length > 0) {
+        msg.style.color = '#ef4444';
+        msg.textContent = `⚠️ Please enter total finds for: ${missingYears.join(', ')} before saving.`;
+        return;
+      }
       
       const { error } = await db.from('challenge_entries').insert([{
         person_name: currentName,
         target_year: parseInt(targetYearSelect.value),
-        finds_recent_1: parseInt(document.getElementById('finds1').value) || 0,
-        finds_recent_2: parseInt(document.getElementById('finds2').value) || 0,
-        finds_recent_3: parseInt(document.getElementById('finds3').value) || 0
+        finds_recent_1: parseInt(findsInputs[0].el.value, 10),
+        finds_recent_2: parseInt(findsInputs[1].el.value, 10),
+        finds_recent_3: parseInt(findsInputs[2].el.value, 10)
       }]);
 
       if (error) {
@@ -166,6 +571,7 @@
         msg.style.color = '#22c55e';
         msg.textContent = 'Successfully saved participant baseline!';
         document.getElementById('p1Form').reset();
+        findsInputs.forEach(({ el }) => el.classList.remove('field-error'));
         lastVerifiedName = '';
         statusDiv.textContent = '⚠️ Name must be verified via Project-GC before saving.';
         statusDiv.className = 'status-unverified';
