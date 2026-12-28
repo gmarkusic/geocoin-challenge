@@ -244,6 +244,16 @@
       border: 1px solid rgba(56, 189, 248, 0.35);
     }
 
+    .total-pill {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+
     .rows-pill {
       font-size: 0.75rem;
       font-weight: 700;
@@ -368,7 +378,7 @@
 <body>
 
   <h2>Participant Recent 3-Year Finds</h2>
-  <div class="subtitle">Select a participant to review and update finds_recent_1, finds_recent_2, and finds_recent_3 across all their rows</div>
+  <div class="subtitle" id="recentFindsSubtitle">Select a participant to review and update recent 3-year finds across all their rows</div>
 
   <section class="panel">
     <div class="selector-grid">
@@ -434,16 +444,51 @@
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    const UPDATE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
     let entries = [];
     let peopleGroups = [];
     let filteredPeople = [];
     let selectedPersonKey = '';
     let isSaving = false;
 
+    function getRecentFindYears() {
+      const currentYear = new Date().getFullYear();
+      return {
+        y3: currentYear - 2,
+        y2: currentYear - 1,
+        y1: currentYear
+      };
+    }
+
+    function updateSubtitleYears() {
+      const { y3, y2, y1 } = getRecentFindYears();
+      const el = document.getElementById('recentFindsSubtitle');
+      if (el) {
+        el.textContent = `Select a participant to review and update ${y1} (finds_recent_1), ${y2} (finds_recent_2), and ${y3} (finds_recent_3) across all their rows`;
+      }
+    }
+
     function normalizeIntOrNull(rawVal) {
       if (rawVal === '' || rawVal === null || rawVal === undefined) return null;
       const num = Number(rawVal);
       return Number.isFinite(num) ? Math.trunc(num) : null;
+    }
+
+    function formatThreeYearTotal(v1, v2, v3) {
+      const vals = [v1, v2, v3].map(normalizeIntOrNull);
+      if (vals.every(v => v === null)) return '—';
+      const sum = vals.reduce((acc, v) => acc + (v ?? 0), 0);
+      return sum.toLocaleString();
+    }
+
+    function updateLiveTotalPill() {
+      const pill = document.getElementById('threeYearTotalPill');
+      if (!pill) return;
+      const v1 = document.getElementById('f1_input')?.value;
+      const v2 = document.getElementById('f2_input')?.value;
+      const v3 = document.getElementById('f3_input')?.value;
+      pill.textContent = `3-Year Total: ${formatThreeYearTotal(v1, v2, v3)}`;
     }
 
     function normalizePersonKey(name) {
@@ -452,6 +497,10 @@
 
     function isPersonUpdated(group) {
       if (!group || !group.finds_recent_updated_at) return false;
+      const updatedMs = new Date(group.finds_recent_updated_at).getTime();
+      if (!Number.isFinite(updatedMs)) return false;
+      if (Date.now() - updatedMs > UPDATE_MAX_AGE_MS) return false;
+
       const hasAllThree =
         normalizeIntOrNull(group.finds_recent_1) !== null &&
         normalizeIntOrNull(group.finds_recent_2) !== null &&
@@ -506,6 +555,8 @@
     }
 
     async function loadRecentFinds() {
+      updateSubtitleYears();
+
       const [entriesRes, viewRes] = await Promise.all([
         db
           .from('challenge_entries')
@@ -665,10 +716,12 @@
       if (!group || !group.person_name) return;
       const username = encodeURIComponent(group.person_name);
       const url = `https://project-gc.com/ProfileStats/${username}`;
-      window.open(url, '_blank', 'width=1200,height=900,resizable=yes,scrollbars=yes');
+      window.open(url, 'ProjectGCWindow', 'width=1100,height=850,scrollbars=yes,resizable=yes');
     }
 
     function checkActiveDirty() {
+      updateLiveTotalPill();
+
       const group = filteredPeople.find(g => g.personKey === selectedPersonKey);
       const card = document.getElementById('activeCard');
       const statusEl = document.getElementById('statusMsg');
@@ -694,6 +747,8 @@
     }
 
     function renderActiveParticipant() {
+      updateSubtitleYears();
+
       const container = document.getElementById('activeParticipantContainer');
       const group = filteredPeople.find(g => g.personKey === selectedPersonKey);
 
@@ -702,7 +757,9 @@
         return;
       }
 
+      const { y3, y2, y1 } = getRecentFindYears();
       const yearsText = group.years.length > 0 ? group.years.join(', ') : 'N/A';
+      const totalText = formatThreeYearTotal(group.finds_recent_1, group.finds_recent_2, group.finds_recent_3);
       const updated = isPersonUpdated(group);
       const updatedLabel = group.finds_recent_updated_at
         ? `Last updated: ${new Date(group.finds_recent_updated_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`
@@ -718,6 +775,7 @@
                 ${updated ? '✓ Updated' : 'Needs Update'}
               </span>
               <span class="year-pill">Years: ${escapeHtml(yearsText)}</span>
+              <span class="total-pill" id="threeYearTotalPill">3-Year Total: ${escapeHtml(totalText)}</span>
               <span class="rows-pill">${group.entryIds.length} row(s)</span>
               <button type="button" class="pgc-btn" onclick="openProjectGC()">
                 🔗 Open Project-GC ↗
@@ -729,7 +787,7 @@
 
           <div class="finds-grid">
             <div class="find-field">
-              <label for="f1_input">Recent Finds 1 (finds_recent_1)</label>
+              <label for="f1_input">${escapeHtml(String(y1))} Finds (finds_recent_1)</label>
               <input
                 type="number"
                 step="1"
@@ -740,7 +798,7 @@
             </div>
 
             <div class="find-field">
-              <label for="f2_input">Recent Finds 2 (finds_recent_2)</label>
+              <label for="f2_input">${escapeHtml(String(y2))} Finds (finds_recent_2)</label>
               <input
                 type="number"
                 step="1"
@@ -751,7 +809,7 @@
             </div>
 
             <div class="find-field">
-              <label for="f3_input">Recent Finds 3 (finds_recent_3)</label>
+              <label for="f3_input">${escapeHtml(String(y3))} Finds (finds_recent_3)</label>
               <input
                 type="number"
                 step="1"
