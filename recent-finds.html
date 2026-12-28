@@ -368,6 +368,14 @@
       border-radius: 10px;
     }
 
+    .version-footer {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      margin-top: 20px;
+      padding-bottom: 8px;
+    }
+
     @media (min-width: 720px) {
       body { padding: 24px; }
       .selector-grid { grid-template-columns: 1fr 1.3fr 170px 170px; }
@@ -439,11 +447,14 @@
     <div class="empty-state">Loading participant finds...</div>
   </div>
 
+  <footer class="version-footer" id="versionFooter">Version 1.1</footer>
+
   <script>
     const SUPABASE_URL = 'https://jnhchkwndzpsteisjsia.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    const APP_VERSION = '1.1';
     const UPDATE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
     let entries = [];
@@ -451,6 +462,11 @@
     let filteredPeople = [];
     let selectedPersonKey = '';
     let isSaving = false;
+
+    function renderVersionFooter() {
+      const el = document.getElementById('versionFooter');
+      if (el) el.textContent = `Version ${APP_VERSION}`;
+    }
 
     function getRecentFindYears() {
       const currentYear = new Date().getFullYear();
@@ -555,6 +571,7 @@
     }
 
     async function loadRecentFinds() {
+      renderVersionFooter();
       updateSubtitleYears();
 
       const [entriesRes, viewRes] = await Promise.all([
