@@ -146,6 +146,14 @@
     .edit-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
     #editMessage { margin-top: 10px; font-size: 0.85rem; font-weight: 600; color: #f87171; min-height: 1.2em; }
     .modal-status { text-align: center; color: #94a3b8; padding: 18px 0; font-size: 0.9rem; }
+
+    .version-footer {
+      text-align: center;
+      color: #94a3b8;
+      font-size: 0.78rem;
+      margin-top: 20px;
+      padding-bottom: 8px;
+    }
   </style>
 </head>
 <body>
@@ -247,11 +255,14 @@
     </div>
   </div>
 
+  <footer class="version-footer" id="versionFooter">Version 1.1</footer>
+
   <script>
     const SUPABASE_URL = 'https://jnhchkwndzpsteisjsia.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    const APP_VERSION = '1.1';
     let lastVerifiedName = '';
     let loadedEntries = [];
 
@@ -269,6 +280,11 @@
     const editModal = document.getElementById('editModal');
     const editForm = document.getElementById('editForm');
     const editMessage = document.getElementById('editMessage');
+
+    function renderVersionFooter() {
+      const el = document.getElementById('versionFooter');
+      if (el) el.textContent = `Version ${APP_VERSION}`;
+    }
 
     findsInputs.forEach(({ el }) => {
       el.addEventListener('input', () => el.classList.remove('field-error'));
@@ -582,6 +598,7 @@
       }
     });
 
+    renderVersionFooter();
     // Load the dropdown choices as soon as the page loads
     loadTargetYears();
   </script>
