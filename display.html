@@ -64,11 +64,19 @@
         background-color: rgba(148, 163, 184, 0.15);
         color: #94a3b8;
     }
+
+    .version-footer {
+      text-align: center;
+      color: #94a3b8;
+      font-size: 0.78rem;
+      margin-top: 20px;
+      padding-bottom: 8px;
+    }
   </style>
 </head>
 <body>
 
-  <h2>2027 Annual Geocoin Challenge Scoreboard - TESTING v1.1</h2>
+  <h2>2027 Annual Geocoin Challenge Scoreboard</h2>
   <div class="status-bar">
     <span class="live-dot"></span> Listening for real-time updates...
   </div>
@@ -93,14 +101,22 @@
     </table>
   </div>
 
+  <footer class="version-footer" id="versionFooter">Version 1.1</footer>
+
   <script>
     const SUPABASE_URL = 'https://jnhchkwndzpsteisjsia.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const tableBody = document.getElementById('scoreboardBody');
 
+    const APP_VERSION = '1.1';
     let attrIconById = new Map();
     let attrIconByName = new Map();
+
+    function renderVersionFooter() {
+      const el = document.getElementById('versionFooter');
+      if (el) el.textContent = `Version ${APP_VERSION}`;
+    }
 
     function resolveAttributeIconUrl(rawUrl) {
       if (!rawUrl) return '';
@@ -240,6 +256,7 @@
       })
       .subscribe();
 
+    renderVersionFooter();
     fetchScoreboard();
   </script>
 </body>
