@@ -38,6 +38,13 @@
     .status-bar { text-align: center; margin-bottom: 15px; font-size: 0.85rem; color: #94a3b8; }
     .live-dot { height: 10px; width: 10px; background-color: #22c55e; border-radius: 50%; display: inline-block; margin-right: 6px; box-shadow: 0 0 8px #22c55e; }
     #message { margin-top: 15px; text-align: center; font-weight: bold; }
+    .version-footer {
+      text-align: center;
+      color: #94a3b8;
+      font-size: 0.78rem;
+      margin-top: 20px;
+      padding-bottom: 8px;
+    }
   </style>
 </head>
 <body>
@@ -101,14 +108,22 @@
   </form>
   <div id="message"></div>
 
+  <footer class="version-footer" id="versionFooter">Version 1.1</footer>
+
   <script>
     const SUPABASE_URL = 'https://jnhchkwndzpsteisjsia.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
     
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    const APP_VERSION = '1.1';
     let activeEntriesCache = [];
     const statusDiv = document.getElementById('verificationStatus');
+
+    function renderVersionFooter() {
+      const el = document.getElementById('versionFooter');
+      if (el) el.textContent = `Version ${APP_VERSION}`;
+    }
 
     async function loadEntries() {
       const select = document.getElementById('entrySelect');
@@ -311,6 +326,7 @@
       })
       .subscribe();
 
+    renderVersionFooter();
     loadEntries();
   </script>
 </body>
