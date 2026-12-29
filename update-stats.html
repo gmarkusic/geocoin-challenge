@@ -75,6 +75,13 @@
     .status-error { color: #f87171; }
     .empty-queue { text-align: center; padding: 40px; color: #94a3b8; font-size: 1.1rem; }
     .section-divider { grid-column: span 2; border-top: 1px solid #334155; margin: 5px 0; padding-top: 10px; color: #38bdf8; font-weight: bold; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .version-footer {
+      text-align: center;
+      color: #94a3b8;
+      font-size: 0.78rem;
+      margin-top: 20px;
+      padding-bottom: 8px;
+    }
   </style>
 </head>
 <body>
@@ -188,10 +195,19 @@
     </div>
   </div>
 
+  <footer class="version-footer" id="versionFooter">Version 1.1</footer>
+
   <script>
     const SUPABASE_URL = 'https://jnhchkwndzpsteisjsia.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const APP_VERSION = '1.1';
+
+    function renderVersionFooter() {
+      const el = document.getElementById('versionFooter');
+      if (el) el.textContent = `Version ${APP_VERSION}`;
+    }
 
     let allParticipantsCache = [];
     let pendingQueue = [];
@@ -554,7 +570,10 @@
       }
     }
 
-    document.addEventListener('DOMContentLoaded', loadQueue);
+    document.addEventListener('DOMContentLoaded', () => {
+      renderVersionFooter();
+      loadQueue();
+    });
   </script>
 </body>
 </html>
