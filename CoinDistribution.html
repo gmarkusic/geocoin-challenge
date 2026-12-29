@@ -41,6 +41,13 @@
       text-align: center;
       color: var(--text-muted);
       font-size: 0.9rem;
+      margin-bottom: 6px;
+    }
+
+    .version-subtitle {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.78rem;
       margin-bottom: 20px;
     }
 
@@ -403,6 +410,7 @@
 
   <h2>Geocoin Challenge - Coin Distribution</h2>
   <div class="subtitle">Select a participant to view their goals for every attempted year and mark coins distributed</div>
+  <div class="version-subtitle" id="versionLabel">Version 1.1</div>
 
   <section class="panel">
     <div class="selector-grid">
@@ -446,9 +454,15 @@
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    const APP_VERSION = '1.1';
     let allParticipants = [];
     let selectedPersonKey = '';
     let isSaving = false;
+
+    function renderVersionLabel() {
+      const el = document.getElementById('versionLabel');
+      if (el) el.textContent = `Version ${APP_VERSION}`;
+    }
 
     function normalizePersonKey(name) {
       return String(name || '').trim().toLowerCase();
@@ -829,6 +843,7 @@
       })
       .subscribe();
 
+    renderVersionLabel();
     loadParticipants();
   </script>
 </body>
