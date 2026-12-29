@@ -19,6 +19,12 @@
     body { font-family: system-ui, sans-serif; max-width: 1200px; margin: 0 auto; padding: 14px; background: var(--bg-color); color: var(--text-main); box-sizing: border-box; font-size: 16px; }
     h2 { text-align: center; color: var(--accent); font-size: 1.6rem; margin: 10px 0 15px 0; }
     .status-bar { text-align: center; margin-bottom: 15px; font-size: 0.9rem; color: var(--text-muted); }
+    .version-subtitle {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      margin: -10px 0 8px 0;
+    }
     .live-dot { height: 10px; width: 10px; background-color: var(--success); border-radius: 50%; display: inline-block; margin-right: 6px; box-shadow: 0 0 8px var(--success); }
 
     /* Top Breakdown Section: Participants & Available Coins by Year */
@@ -142,7 +148,8 @@
 </head>
 <body>
 
-  <h2>2027 Annual Geocoin Challenge - TESTING</h2>
+  <h2>2027 Annual Geocoin Challenge</h2>
+  <div class="version-subtitle" id="versionLabel">Version 1.1</div>
   <div class="status-bar">
     <span class="live-dot"></span> Live synchronization 
   </div>
@@ -230,6 +237,7 @@
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    const APP_VERSION = '1.1';
     let cachedParticipants = [];
     let cachedCoinInventory = [];
     let attributeIconById = new Map();
@@ -242,6 +250,11 @@
       timing: '',
       attr: ''
     };
+
+    function renderVersionLabel() {
+      const el = document.getElementById('versionLabel');
+      if (el) el.textContent = `Version ${APP_VERSION}`;
+    }
 
     const MONTH_INDEX = {
       jan: 1, january: 1,
@@ -736,6 +749,7 @@
       })
       .subscribe();
 
+    renderVersionLabel();
     fetchProgress();
   </script>
 </body>
