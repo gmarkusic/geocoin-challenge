@@ -116,6 +116,42 @@
       gap: 10px;
     }
 
+    .inventory-strip {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .inventory-strip-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+
+    .inventory-pill {
+      background: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .inventory-pill.low {
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+
     .toggle-label {
       display: inline-flex;
       align-items: center;
@@ -462,7 +498,7 @@
 
   <h2>Geocoin Challenge - Coin Distribution</h2>
   <div class="subtitle">Select an attempt year and participant to view goals and mark coins distributed</div>
-  <div class="version-subtitle" id="versionLabel">Version 1.5</div>
+  <div class="version-subtitle" id="versionLabel">Version 1.6</div>
 
   <div class="next-banner" id="nextBanner" role="status" aria-live="polite"></div>
 
@@ -510,6 +546,11 @@
       </label>
       <span class="remaining-note" id="remainingCountNote"></span>
     </div>
+
+    <div class="inventory-strip" id="inventoryStrip">
+      <span class="inventory-strip-label">Coin Inventory:</span>
+      <span>Loading...</span>
+    </div>
   </section>
 
   <div id="detailContainer">
@@ -523,8 +564,9 @@
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = '1.5';
+    const APP_VERSION = '1.6';
     let allParticipants = [];
+    let coinInventoryMap = new Map(); // target_year (string) -> total_available (number)
     let filteredPeopleKeys = [];
     let selectedPersonKey = '';
     let selectedAttemptYear = String(new Date().getFullYear());
@@ -538,6 +580,24 @@
     function renderVersionLabel() {
       const el = document.getElementById('versionLabel');
       if (el) el.textContent = `Version ${APP_VERSION}`;
+    }
+
+    function renderInventoryStrip() {
+      const strip = document.getElementById('inventoryStrip');
+      if (!strip) return;
+
+      const years = Array.from(coinInventoryMap.entries()).sort((a, b) => Number(a[0]) - Number(b[0]));
+      if (years.length === 0) {
+        strip.innerHTML = `<span class="inventory-strip-label">Coin Inventory:</span><span>No rows found</span>`;
+        return;
+      }
+
+      const pills = years.map(([yr, avail]) => {
+        const lowClass = avail <= 5 ? ' low' : '';
+        return `<span class="inventory-pill${lowClass}">${escapeHtml(yr)}: ${avail} left</span>`;
+      }).join('');
+
+      strip.innerHTML = `<span class="inventory-strip-label">Coin Inventory:</span>${pills}`;
     }
 
     function showNextBanner(text, isError = false) {
@@ -628,9 +688,10 @@
     }
 
     async function loadParticipants() {
-      const [viewRes, entriesRes] = await Promise.all([
+      const [viewRes, entriesRes, coinsRes] = await Promise.all([
         db.from('v_live_scoreboard').select('*').order('person_name', { ascending: true }),
-        db.from('challenge_entries').select('id, coin_received, coin_received_at')
+        db.from('challenge_entries').select('id, coin_received, coin_received_at'),
+        db.from('coin_inventory').select('target_year, total_available')
       ]);
 
       if (viewRes.error) {
@@ -638,6 +699,16 @@
         document.getElementById('detailContainer').innerHTML = `<div class="panel"><div class="empty-state">Error loading participants.</div></div>`;
         return;
       }
+
+      if (!coinsRes.error && Array.isArray(coinsRes.data)) {
+        const nextInv = new Map();
+        coinsRes.data.forEach(row => {
+          if (row.target_year == null) return;
+          nextInv.set(String(row.target_year), Number(row.total_available) || 0);
+        });
+        coinInventoryMap = nextInv;
+      }
+      renderInventoryStrip();
 
       const coinMap = new Map();
       if (!entriesRes.error && Array.isArray(entriesRes.data)) {
@@ -743,7 +814,8 @@
       renderParticipantYears();
     }
 
-    function advanceToNextParticipant(currentName) {
+    function advanceToNextParticipant(currentName, invSummary = '') {
+      const suffix = invSummary ? ` (${invSummary})` : '';
       const nextKey = findNextPersonKey(selectedPersonKey);
       if (nextKey) {
         selectedPersonKey = nextKey;
@@ -751,11 +823,11 @@
         if (selectEl) selectEl.value = nextKey;
         renderParticipantYears();
         const nextEntry = allParticipants.find(p => normalizePersonKey(p.person_name) === nextKey);
-        showNextBanner(`Saved ${currentName} — moved to ${nextEntry ? nextEntry.person_name : 'next participant'}.`);
+        showNextBanner(`Saved ${currentName}${suffix} — moved to ${nextEntry ? nextEntry.person_name : 'next participant'}.`);
       } else {
         const msg = isSkipDistributedEnabled()
-          ? `Saved ${currentName} — no remaining undistributed participants after this one.`
-          : `Saved ${currentName} — you are at the last participant in this list.`;
+          ? `Saved ${currentName}${suffix} — no remaining undistributed participants after this one.`
+          : `Saved ${currentName}${suffix} — you are at the last participant in this list.`;
         showNextBanner(msg);
       }
     }
@@ -841,6 +913,9 @@
           ? `<div class="warning-note">Currently showing ${p.goals_completed_count || 0}/4 goals completed for ${escapeHtml(String(p.target_year))}.</div>`
           : '';
 
+        const invAvail = coinInventoryMap.get(String(p.target_year));
+        const invText = invAvail != null ? ` • ${invAvail} coin(s) left in ${p.target_year} inventory` : '';
+
         return `
           <section class="year-entry-card ${p.coin_received ? 'is-distributed' : ''}" data-entry-id="${escapeHtml(entryIdStr)}">
             <div class="participant-summary-top">
@@ -856,7 +931,7 @@
             </div>
 
             <div class="meta-line">
-              <span>Attempt Year: ${escapeHtml(String(p.attempt_year ?? ''))} &bull; Multiplier: ${p.is_red_ball ? '10x (Red Ball)' : `${p.effective_multiplier || 1}x`}</span>
+              <span>Attempt Year: ${escapeHtml(String(p.attempt_year ?? ''))} &bull; Multiplier: ${p.is_red_ball ? '10x (Red Ball)' : `${p.effective_multiplier || 1}x`}${escapeHtml(invText)}</span>
               <span>${receivedDateText}</span>
             </div>
 
@@ -881,6 +956,51 @@
       container.innerHTML = headerHtml + yearCardsHtml;
     }
 
+    async function adjustCoinInventoryDeltas(deltaByYear) {
+      const entries = Array.from(deltaByYear.entries()).filter(([, delta]) => delta !== 0);
+      if (entries.length === 0) return { error: null, summary: '' };
+
+      // Fetch latest total_available for affected years to avoid stale overwrites
+      const yearsNum = entries.map(([yr]) => Number(yr));
+      const { data: latestRows, error: readErr } = await db
+        .from('coin_inventory')
+        .select('target_year, total_available')
+        .in('target_year', yearsNum);
+
+      if (readErr) {
+        return { error: readErr, summary: '' };
+      }
+
+      const latestMap = new Map();
+      (latestRows || []).forEach(r => {
+        latestMap.set(String(r.target_year), Number(r.total_available) || 0);
+      });
+
+      const summaryParts = [];
+      for (const [yr, delta] of entries) {
+        const currentAvail = latestMap.has(yr)
+          ? latestMap.get(yr)
+          : (coinInventoryMap.get(yr) ?? 0);
+        const nextAvail = Math.max(0, currentAvail + delta);
+
+        const { error: updErr } = await db
+          .from('coin_inventory')
+          .update({ total_available: nextAvail })
+          .eq('target_year', Number(yr));
+
+        if (updErr) {
+          return { error: updErr, summary: '' };
+        }
+
+        coinInventoryMap.set(yr, nextAvail);
+        const sign = delta < 0 ? `${delta}` : `+${delta}`;
+        summaryParts.push(`${yr}: ${sign} → ${nextAvail} left`);
+      }
+
+      renderInventoryStrip();
+      return { error: null, summary: summaryParts.join(', ') };
+    }
+
     async function saveAllYearsForPerson(moveToNext = false) {
       if (isSaving || !selectedPersonKey) return;
       const checkboxes = Array.from(document.querySelectorAll('input[type="checkbox"][data-entry-id]'));
@@ -897,10 +1017,20 @@
         bulkMsg.textContent = 'Saving...';
       }
 
+      const deltaByYear = new Map();
       const updates = checkboxes.map(cb => {
         const entryId = cb.getAttribute('data-entry-id');
         const checked = Boolean(cb.checked);
         const existing = allParticipants.find(p => String(p.id) === String(entryId));
+        const previousChecked = Boolean(existing && existing.coin_received);
+        const targetYearKey = existing && existing.target_year != null ? String(existing.target_year) : '';
+
+        if (targetYearKey && checked !== previousChecked) {
+          const prevDelta = deltaByYear.get(targetYearKey) || 0;
+          // newly distributed (-1), unchecked/reverted (+1)
+          deltaByYear.set(targetYearKey, prevDelta + (checked ? -1 : 1));
+        }
+
         const receivedAt = checked
           ? (existing && existing.coin_received && existing.coin_received_at ? existing.coin_received_at : new Date().toISOString())
           : null;
@@ -916,18 +1046,32 @@
         )
       );
 
-      isSaving = false;
-      if (bulkBtn) bulkBtn.disabled = false;
-      if (bulkNextBtn) bulkNextBtn.disabled = false;
-
       const failed = results.find(r => r.error);
       if (failed) {
+        isSaving = false;
+        if (bulkBtn) bulkBtn.disabled = false;
+        if (bulkNextBtn) bulkNextBtn.disabled = false;
         console.error('Error saving entries:', failed.error);
         if (bulkMsg) {
           bulkMsg.className = 'status-msg err';
           bulkMsg.textContent = `Save failed: ${failed.error.message}`;
         }
         showNextBanner(`Save failed: ${failed.error.message}`, true);
+        return;
+      }
+
+      const invResult = await adjustCoinInventoryDeltas(deltaByYear);
+      isSaving = false;
+      if (bulkBtn) bulkBtn.disabled = false;
+      if (bulkNextBtn) bulkNextBtn.disabled = false;
+
+      if (invResult.error) {
+        console.error('Error updating coin_inventory:', invResult.error);
+        if (bulkMsg) {
+          bulkMsg.className = 'status-msg err';
+          bulkMsg.textContent = `Saved entry, but inventory update failed: ${invResult.error.message}`;
+        }
+        showNextBanner(`Saved entry, but inventory update failed: ${invResult.error.message}`, true);
         return;
       }
 
@@ -945,14 +1089,14 @@
       refreshParticipantDropdown();
 
       if (moveToNext) {
-        advanceToNextParticipant(personName);
+        advanceToNextParticipant(personName, invResult.summary);
         return;
       }
 
       const updatedBulkMsg = document.getElementById('bulkStatusMsg');
       if (updatedBulkMsg) {
         updatedBulkMsg.className = 'status-msg ok';
-        updatedBulkMsg.textContent = 'Saved.';
+        updatedBulkMsg.textContent = invResult.summary ? `Saved (${invResult.summary}).` : 'Saved.';
       }
     }
 
