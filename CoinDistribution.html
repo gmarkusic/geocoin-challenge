@@ -397,7 +397,7 @@
 
     @media (min-width: 640px) {
       body { padding: 24px; }
-      .selector-grid { grid-template-columns: 1fr 1.5fr; }
+      .selector-grid { grid-template-columns: 1fr 1fr 1.4fr; }
       .goals-grid { grid-template-columns: repeat(2, 1fr); }
     }
 
@@ -409,11 +409,18 @@
 <body>
 
   <h2>Geocoin Challenge - Coin Distribution</h2>
-  <div class="subtitle">Select a participant to view their goals for every attempted year and mark coins distributed</div>
-  <div class="version-subtitle" id="versionLabel">Version 1.1</div>
+  <div class="subtitle">Select an attempt year and participant to view goals and mark coins distributed</div>
+  <div class="version-subtitle" id="versionLabel">Version 1.2</div>
 
   <section class="panel">
     <div class="selector-grid">
+      <div class="field-group">
+        <label for="attemptYearSelect">Attempt Year</label>
+        <select id="attemptYearSelect" onchange="handleAttemptYearChange()">
+          <option value="2026">Attempt Year: 2026</option>
+        </select>
+      </div>
+
       <div class="field-group">
         <label for="nameFilterInput">Type to Filter Participant</label>
         <div class="input-with-clear">
@@ -454,10 +461,15 @@
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = '1.1';
+    const APP_VERSION = '1.2';
     let allParticipants = [];
     let selectedPersonKey = '';
+    let selectedAttemptYear = String(new Date().getFullYear());
     let isSaving = false;
+
+    function getCurrentAttemptYear() {
+      return new Date().getFullYear();
+    }
 
     function renderVersionLabel() {
       const el = document.getElementById('versionLabel');
@@ -472,6 +484,45 @@
       const c = Number(current) || 0;
       const t = Number(target) || 0;
       return t > 0 && c >= t;
+    }
+
+    function syncAttemptYearOptions() {
+      const selectEl = document.getElementById('attemptYearSelect');
+      if (!selectEl) return;
+
+      const currentYr = String(getCurrentAttemptYear());
+      const yearSet = new Set([currentYr]);
+
+      allParticipants.forEach(p => {
+        if (p.attempt_year != null && p.attempt_year !== '') {
+          yearSet.add(String(p.attempt_year));
+        }
+      });
+
+      const years = Array.from(yearSet).sort((a, b) => Number(b) - Number(a));
+      selectEl.innerHTML = [
+        ...years.map(yr => `<option value="${escapeHtml(yr)}">Attempt Year: ${escapeHtml(yr)}${yr === currentYr ? ' (Current)' : ''}</option>`),
+        `<option value="ALL">All Attempt Years</option>`
+      ].join('');
+
+      const validValues = new Set([...years, 'ALL']);
+      if (!validValues.has(selectedAttemptYear)) {
+        selectedAttemptYear = currentYr;
+      }
+      selectEl.value = selectedAttemptYear;
+    }
+
+    function getAttemptScopedParticipants() {
+      if (selectedAttemptYear === 'ALL') {
+        return allParticipants;
+      }
+      return allParticipants.filter(p => String(p.attempt_year) === selectedAttemptYear);
+    }
+
+    function handleAttemptYearChange() {
+      const selectEl = document.getElementById('attemptYearSelect');
+      selectedAttemptYear = selectEl ? selectEl.value : String(getCurrentAttemptYear());
+      refreshParticipantDropdown();
     }
 
     async function loadParticipants() {
@@ -505,6 +556,7 @@
         };
       });
 
+      syncAttemptYearOptions();
       refreshParticipantDropdown();
     }
 
@@ -525,9 +577,10 @@
     function refreshParticipantDropdown() {
       const selectEl = document.getElementById('participantSelect');
       const query = document.getElementById('nameFilterInput').value.trim().toLowerCase();
+      const scopedParticipants = getAttemptScopedParticipants();
 
       const groupedByPerson = new Map();
-      allParticipants.forEach(p => {
+      scopedParticipants.forEach(p => {
         const key = normalizePersonKey(p.person_name);
         if (!key) return;
         if (query && !key.includes(query)) return;
@@ -582,11 +635,12 @@
       const container = document.getElementById('detailContainer');
 
       if (!selectedPersonKey) {
-        container.innerHTML = `<div class="panel"><div class="empty-state">Select a participant to view their goals and coin distribution status.</div></div>`;
+        const yearNote = selectedAttemptYear === 'ALL' ? 'any attempt year' : `attempt year ${selectedAttemptYear}`;
+        container.innerHTML = `<div class="panel"><div class="empty-state">No participant records found for ${escapeHtml(yearNote)}.</div></div>`;
         return;
       }
 
-      const personEntries = allParticipants
+      const personEntries = getAttemptScopedParticipants()
         .filter(p => normalizePersonKey(p.person_name) === selectedPersonKey)
         .sort((a, b) => Number(b.target_year || 0) - Number(a.target_year || 0));
 
@@ -600,7 +654,7 @@
       const distributedCount = personEntries.filter(e => e.coin_received).length;
 
       const saveAllButtonHtml = totalYears > 1
-        ? `<button type="button" class="save-btn secondary" id="saveAllBtn" onclick="saveAllYearsForPerson()">Save All (${totalYears} Years)</button>`
+        ? `<button type="button" class="save-btn secondary" id="saveAllBtn" onclick="saveAllYearsForPerson()">Save All (${totalYears} Entries)</button>`
         : '';
 
       const headerHtml = `
@@ -673,7 +727,7 @@
             </div>
 
             <div class="meta-line">
-              <span>Multiplier: ${p.is_red_ball ? '10x (Red Ball)' : `${p.effective_multiplier || 1}x`}</span>
+              <span>Attempt Year: ${escapeHtml(String(p.attempt_year ?? ''))} &bull; Multiplier: ${p.is_red_ball ? '10x (Red Ball)' : `${p.effective_multiplier || 1}x`}</span>
               <span>${receivedDateText}</span>
             </div>
 
