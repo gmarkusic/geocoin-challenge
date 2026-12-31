@@ -207,13 +207,20 @@
       margin-bottom: 4px;
     }
 
+    .person-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
     .person-header-bar h3 {
       margin: 0;
       font-size: 1.4rem;
       color: var(--accent);
     }
 
-    .person-header-meta {
+    .person-actions {
       display: flex;
       align-items: center;
       gap: 10px;
@@ -373,14 +380,6 @@
       gap: 10px;
     }
 
-    .coin-action-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
     .checkbox-label {
       display: flex;
       align-items: center;
@@ -408,13 +407,6 @@
       padding: 8px 12px;
     }
 
-    .save-controls {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
     .save-btn {
       background: var(--accent);
       color: #0f172a;
@@ -427,13 +419,8 @@
       transition: opacity 0.15s;
     }
 
-    .save-btn.secondary {
-      background: var(--success);
-      color: #0f172a;
-    }
-
     .save-btn.next-btn {
-      background: #22c55e;
+      background: var(--success);
       color: #0f172a;
     }
 
@@ -475,7 +462,7 @@
 
   <h2>Geocoin Challenge - Coin Distribution</h2>
   <div class="subtitle">Select an attempt year and participant to view goals and mark coins distributed</div>
-  <div class="version-subtitle" id="versionLabel">Version 1.4</div>
+  <div class="version-subtitle" id="versionLabel">Version 1.5</div>
 
   <div class="next-banner" id="nextBanner" role="status" aria-live="polite"></div>
 
@@ -536,7 +523,7 @@
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = '1.4';
+    const APP_VERSION = '1.5';
     let allParticipants = [];
     let filteredPeopleKeys = [];
     let selectedPersonKey = '';
@@ -796,20 +783,16 @@
       const distributedCount = personEntries.filter(e => e.coin_received).length;
       const hasNext = findNextPersonKey(selectedPersonKey) !== null;
 
-      const saveAllButtonHtml = totalYears > 1
-        ? `
-          <button type="button" class="save-btn secondary" id="saveAllBtn" onclick="saveAllYearsForPerson(false)">Save All (${totalYears} Entries)</button>
-          <button type="button" class="save-btn next-btn" id="saveAllNextBtn" onclick="saveAllYearsForPerson(true)" ${hasNext ? '' : 'disabled'}>Save All &amp; Next &rarr;</button>
-        `
-        : '';
-
       const headerHtml = `
         <div class="panel">
           <div class="person-header-bar">
-            <h3>${escapeHtml(personName)}</h3>
-            <div class="person-header-meta">
+            <div class="person-title-group">
+              <h3>${escapeHtml(personName)}</h3>
               <span class="badge coin-yes">${distributedCount} of ${totalYears} Coin(s) Distributed</span>
-              ${saveAllButtonHtml}
+            </div>
+            <div class="person-actions">
+              <button type="button" class="save-btn" id="saveAllBtn" onclick="saveAllYearsForPerson(false)">Save</button>
+              <button type="button" class="save-btn next-btn" id="saveAllNextBtn" onclick="saveAllYearsForPerson(true)" ${hasNext ? '' : 'disabled'}>Save &amp; Next &rarr;</button>
               <span class="status-msg" id="bulkStatusMsg"></span>
             </div>
           </div>
@@ -881,108 +864,21 @@
 
             <div class="coin-action-box">
               ${warningHtml}
-              <div class="coin-action-row">
-                <label class="checkbox-label" for="coinReceivedCheckbox_${escapeHtml(entryIdStr)}">
-                  <input
-                    type="checkbox"
-                    id="coinReceivedCheckbox_${escapeHtml(entryIdStr)}"
-                    data-entry-id="${escapeHtml(entryIdStr)}"
-                    ${p.coin_received ? 'checked' : ''}
-                  >
-                  <span>${escapeHtml(String(p.target_year))} coin distributed</span>
-                </label>
-
-                <div class="save-controls">
-                  <button
-                    type="button"
-                    class="save-btn"
-                    id="saveCoinBtn_${escapeHtml(entryIdStr)}"
-                    onclick="saveCoinStatus('${escapeHtml(entryIdStr)}', false)"
-                  >
-                    Save ${escapeHtml(String(p.target_year))}
-                  </button>
-                  <button
-                    type="button"
-                    class="save-btn next-btn"
-                    id="saveNextCoinBtn_${escapeHtml(entryIdStr)}"
-                    onclick="saveCoinStatus('${escapeHtml(entryIdStr)}', true)"
-                    ${hasNext ? '' : 'disabled'}
-                  >
-                    Save &amp; Next &rarr;
-                  </button>
-                  <span class="status-msg" id="saveStatusMsg_${escapeHtml(entryIdStr)}"></span>
-                </div>
-              </div>
+              <label class="checkbox-label" for="coinReceivedCheckbox_${escapeHtml(entryIdStr)}">
+                <input
+                  type="checkbox"
+                  id="coinReceivedCheckbox_${escapeHtml(entryIdStr)}"
+                  data-entry-id="${escapeHtml(entryIdStr)}"
+                  ${p.coin_received ? 'checked' : ''}
+                >
+                <span>${escapeHtml(String(p.target_year))} coin distributed</span>
+              </label>
             </div>
           </section>
         `;
       }).join('');
 
       container.innerHTML = headerHtml + yearCardsHtml;
-    }
-
-    async function saveCoinStatus(entryId, moveToNext = false) {
-      if (isSaving || !entryId) return;
-      isSaving = true;
-
-      const checkbox = document.getElementById(`coinReceivedCheckbox_${entryId}`);
-      const saveBtn = document.getElementById(`saveCoinBtn_${entryId}`);
-      const nextBtn = document.getElementById(`saveNextCoinBtn_${entryId}`);
-      const msgEl = document.getElementById(`saveStatusMsg_${entryId}`);
-      const checked = Boolean(checkbox && checkbox.checked);
-
-      if (saveBtn) saveBtn.disabled = true;
-      if (nextBtn) nextBtn.disabled = true;
-      if (msgEl) {
-        msgEl.className = 'status-msg';
-        msgEl.textContent = 'Saving...';
-      }
-
-      const payload = {
-        coin_received: checked,
-        coin_received_at: checked ? new Date().toISOString() : null
-      };
-
-      const { error } = await db
-        .from('challenge_entries')
-        .update(payload)
-        .eq('id', entryId);
-
-      isSaving = false;
-      if (saveBtn) saveBtn.disabled = false;
-      if (nextBtn) nextBtn.disabled = false;
-
-      if (error) {
-        console.error('Error updating coin_received:', error);
-        if (msgEl) {
-          msgEl.className = 'status-msg err';
-          msgEl.textContent = `Save failed: ${error.message}`;
-        }
-        showNextBanner(`Save failed: ${error.message}`, true);
-        return;
-      }
-
-      const existing = allParticipants.find(item => String(item.id) === String(entryId));
-      const personName = existing ? existing.person_name : 'participant';
-
-      allParticipants = allParticipants.map(item =>
-        String(item.id) === String(entryId)
-          ? { ...item, coin_received: checked, coin_received_at: payload.coin_received_at }
-          : item
-      );
-
-      refreshParticipantDropdown();
-
-      if (moveToNext) {
-        advanceToNextParticipant(personName);
-        return;
-      }
-
-      const updatedMsgEl = document.getElementById(`saveStatusMsg_${entryId}`);
-      if (updatedMsgEl) {
-        updatedMsgEl.className = 'status-msg ok';
-        updatedMsgEl.textContent = checked ? 'Saved: Distributed' : 'Saved: Not distributed';
-      }
     }
 
     async function saveAllYearsForPerson(moveToNext = false) {
@@ -998,7 +894,7 @@
       if (bulkNextBtn) bulkNextBtn.disabled = true;
       if (bulkMsg) {
         bulkMsg.className = 'status-msg';
-        bulkMsg.textContent = 'Saving all years...';
+        bulkMsg.textContent = 'Saving...';
       }
 
       const updates = checkboxes.map(cb => {
@@ -1026,7 +922,7 @@
 
       const failed = results.find(r => r.error);
       if (failed) {
-        console.error('Error saving all years:', failed.error);
+        console.error('Error saving entries:', failed.error);
         if (bulkMsg) {
           bulkMsg.className = 'status-msg err';
           bulkMsg.textContent = `Save failed: ${failed.error.message}`;
@@ -1056,7 +952,7 @@
       const updatedBulkMsg = document.getElementById('bulkStatusMsg');
       if (updatedBulkMsg) {
         updatedBulkMsg.className = 'status-msg ok';
-        updatedBulkMsg.textContent = 'Saved all years.';
+        updatedBulkMsg.textContent = 'Saved.';
       }
     }
 
