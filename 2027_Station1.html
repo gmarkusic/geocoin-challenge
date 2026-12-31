@@ -255,14 +255,14 @@
     </div>
   </div>
 
-  <footer class="version-footer" id="versionFooter">Version 1.1</footer>
+  <footer class="version-footer" id="versionFooter">Version 1.2</footer>
 
   <script>
     const SUPABASE_URL = 'https://jnhchkwndzpsteisjsia.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = '1.1';
+    const APP_VERSION = '1.2';
     let lastVerifiedName = '';
     let loadedEntries = [];
 
@@ -280,6 +280,10 @@
     const editModal = document.getElementById('editModal');
     const editForm = document.getElementById('editForm');
     const editMessage = document.getElementById('editMessage');
+
+    function getCurrentAttemptYear() {
+      return new Date().getFullYear();
+    }
 
     function renderVersionFooter() {
       const el = document.getElementById('versionFooter');
@@ -448,6 +452,7 @@
         .update({
           person_name: personName,
           target_year: targetYear,
+          attempt_year: getCurrentAttemptYear(),
           finds_recent_1: parseInt(f1El.value, 10),
           finds_recent_2: parseInt(f2El.value, 10),
           finds_recent_3: parseInt(f3El.value, 10)
@@ -457,8 +462,8 @@
       saveBtn.disabled = false;
 
       if (error) {
-        if (error.code === '23505' || error.message.includes('unique_cacher_per_year')) {
-          editMessage.textContent = 'This participant already has an entry for that target year.';
+        if (error.code === '23505' || error.message.includes('unique_cacher_target_attempt') || error.message.includes('unique_cacher_per_year')) {
+          editMessage.textContent = 'This participant already has an entry for that target year and attempt year.';
         } else {
           editMessage.textContent = 'Error saving changes: ' + error.message;
         }
@@ -570,7 +575,8 @@
       
       const { error } = await db.from('challenge_entries').insert([{
         person_name: currentName,
-        target_year: parseInt(targetYearSelect.value),
+        target_year: parseInt(targetYearSelect.value, 10),
+        attempt_year: getCurrentAttemptYear(),
         finds_recent_1: parseInt(findsInputs[0].el.value, 10),
         finds_recent_2: parseInt(findsInputs[1].el.value, 10),
         finds_recent_3: parseInt(findsInputs[2].el.value, 10)
@@ -578,8 +584,8 @@
 
       if (error) {
         msg.style.color = '#ef4444';
-        if (error.code === '23505' || error.message.includes('unique_cacher_per_year')) {
-          msg.textContent = '⚠️ This participant already has an entry registered for that target year!';
+        if (error.code === '23505' || error.message.includes('unique_cacher_target_attempt') || error.message.includes('unique_cacher_per_year')) {
+          msg.textContent = '⚠️ This participant already has an entry registered for that target year and attempt year!';
         } else {
           msg.textContent = 'Error: ' + error.message;
         }
@@ -591,15 +597,13 @@
         lastVerifiedName = '';
         statusDiv.textContent = '⚠️ Name must be verified via Project-GC before saving.';
         statusDiv.className = 'status-unverified';
-        loadTargetYears(); // Reload the dropdown options
+        loadTargetYears();
 
-        // Return focus to the Geocacher Name input field for the next entry
         nameInput.focus();
       }
     });
 
     renderVersionFooter();
-    // Load the dropdown choices as soon as the page loads
     loadTargetYears();
   </script>
 </body>
