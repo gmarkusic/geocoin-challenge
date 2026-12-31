@@ -29,8 +29,9 @@
     .status-verified { color: #22c55e; }
 
     button[type="submit"] { width: 100%; padding: 12px; background: #2563eb; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; margin-top: 10px; }
-    button[type="submit"]:hover { background: #1d4ed8; }
-    #message { margin-top: 15px; text-align: center; font-weight: bold; }
+    button[type="submit"]:hover:not(:disabled) { background: #1d4ed8; }
+    button[type="submit"]:disabled { opacity: 0.6; cursor: not-allowed; }
+    #message { margin-top: 15px; text-align: center; font-weight: bold; line-height: 1.45; }
 
     /* Modal Styles */
     .modal-backdrop {
@@ -191,7 +192,7 @@
       <label for="finds3">2024 Total Finds:</label>
       <input type="number" id="finds3" required min="0" placeholder="e.g. 1100">
     </div>
-    <button type="submit">Save Station 1 Data</button>
+    <button type="submit" id="saveStation1Btn">Save Station 1 Data</button>
   </form>
   <div id="message"></div>
 
@@ -290,9 +291,44 @@
       if (el) el.textContent = `Version ${APP_VERSION}`;
     }
 
+    function escapeLikePattern(str) {
+      return String(str).replace(/[\\%_]/g, ch => `\\${ch}`);
+    }
+
+    async function findAlreadyReceivedCoinEntry(personName, targetYear, excludeId = null) {
+      let query = db
+        .from('challenge_entries')
+        .select('id, person_name, target_year, attempt_year, coin_received_at')
+        .ilike('person_name', escapeLikePattern(personName.trim()))
+        .eq('target_year', targetYear)
+        .eq('coin_received', true)
+        .order('id', { ascending: false })
+        .limit(1);
+
+      if (excludeId != null && String(excludeId) !== '') {
+        query = query.neq('id', excludeId);
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        return { match: null, error };
+      }
+
+      return { match: (data && data[0]) || null, error: null };
+    }
+
+    function formatAlreadyReceivedMessage(personName, targetYear, match) {
+      const dateText = match?.coin_received_at
+        ? ` on ${new Date(match.coin_received_at).toLocaleDateString()}`
+        : '';
+      const attemptText = match?.attempt_year ? ` (from ${match.attempt_year} attempt)` : '';
+      return `⛔ Entry blocked: ${personName} has already received the ${targetYear} coin${dateText}${attemptText}.`;
+    }
+
     findsInputs.forEach(({ el }) => {
       el.addEventListener('input', () => el.classList.remove('field-error'));
     });
+    targetYearSelect.addEventListener('change', () => targetYearSelect.classList.remove('field-error'));
 
     function escapeHtml(str) {
       if (str == null) return '';
@@ -447,12 +483,26 @@
       const saveBtn = document.getElementById('saveEditBtn');
       saveBtn.disabled = true;
 
+      const { match: receivedMatch, error: checkError } = await findAlreadyReceivedCoinEntry(personName, targetYear, id);
+      if (checkError) {
+        saveBtn.disabled = false;
+        editMessage.textContent = 'Could not verify prior coin distribution: ' + checkError.message;
+        return;
+      }
+
+      if (receivedMatch) {
+        saveBtn.disabled = false;
+        nameEl.classList.add('field-error');
+        yearEl.classList.add('field-error');
+        editMessage.textContent = formatAlreadyReceivedMessage(personName, targetYear, receivedMatch);
+        return;
+      }
+
       const { error } = await db
         .from('challenge_entries')
         .update({
           person_name: personName,
           target_year: targetYear,
-          attempt_year: getCurrentAttemptYear(),
           finds_recent_1: parseInt(f1El.value, 10),
           finds_recent_2: parseInt(f2El.value, 10),
           finds_recent_3: parseInt(f3El.value, 10)
@@ -462,7 +512,7 @@
       saveBtn.disabled = false;
 
       if (error) {
-        if (error.code === '23505' || error.message.includes('unique_cacher_target_attempt') || error.message.includes('unique_cacher_per_year')) {
+        if (error.code === '23505' || error.message.includes('unique_cacher_per_year') || error.message.includes('unique_cacher_target_attempt')) {
           editMessage.textContent = 'This participant already has an entry for that target year and attempt year.';
         } else {
           editMessage.textContent = 'Error saving changes: ' + error.message;
@@ -514,6 +564,7 @@
     }
 
     nameInput.addEventListener('input', () => {
+      nameInput.classList.remove('field-error');
       const currentName = nameInput.value.trim();
       if (currentName !== lastVerifiedName) {
         statusDiv.textContent = '⚠️ Name changed. Please re-verify on Project-GC.';
@@ -547,6 +598,7 @@
     document.getElementById('p1Form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const msg = document.getElementById('message');
+      const submitBtn = document.getElementById('saveStation1Btn');
       msg.textContent = '';
       
       const currentName = nameInput.value.trim();
@@ -554,6 +606,14 @@
       if (lastVerifiedName === '' || currentName !== lastVerifiedName) {
         msg.style.color = '#ef4444';
         msg.textContent = '⚠️ You must click "Project-GC Stats 🔍" to verify this exact name before saving!';
+        return;
+      }
+
+      const targetYear = parseInt(targetYearSelect.value, 10);
+      if (Number.isNaN(targetYear)) {
+        targetYearSelect.classList.add('field-error');
+        msg.style.color = '#ef4444';
+        msg.textContent = '⚠️ Please select a Target Coin Year before saving.';
         return;
       }
 
@@ -572,19 +632,40 @@
         msg.textContent = `⚠️ Please enter total finds for: ${missingYears.join(', ')} before saving.`;
         return;
       }
+
+      submitBtn.disabled = true;
+
+      const { match: receivedMatch, error: checkError } = await findAlreadyReceivedCoinEntry(currentName, targetYear);
+      if (checkError) {
+        submitBtn.disabled = false;
+        msg.style.color = '#ef4444';
+        msg.textContent = 'Error checking prior coin distribution: ' + checkError.message;
+        return;
+      }
+
+      if (receivedMatch) {
+        submitBtn.disabled = false;
+        nameInput.classList.add('field-error');
+        targetYearSelect.classList.add('field-error');
+        msg.style.color = '#f59e0b';
+        msg.textContent = formatAlreadyReceivedMessage(currentName, targetYear, receivedMatch);
+        return;
+      }
       
       const { error } = await db.from('challenge_entries').insert([{
         person_name: currentName,
-        target_year: parseInt(targetYearSelect.value, 10),
+        target_year: targetYear,
         attempt_year: getCurrentAttemptYear(),
         finds_recent_1: parseInt(findsInputs[0].el.value, 10),
         finds_recent_2: parseInt(findsInputs[1].el.value, 10),
         finds_recent_3: parseInt(findsInputs[2].el.value, 10)
       }]);
 
+      submitBtn.disabled = false;
+
       if (error) {
         msg.style.color = '#ef4444';
-        if (error.code === '23505' || error.message.includes('unique_cacher_target_attempt') || error.message.includes('unique_cacher_per_year')) {
+        if (error.code === '23505' || error.message.includes('unique_cacher_per_year') || error.message.includes('unique_cacher_target_attempt')) {
           msg.textContent = '⚠️ This participant already has an entry registered for that target year and attempt year!';
         } else {
           msg.textContent = 'Error: ' + error.message;
@@ -594,16 +675,20 @@
         msg.textContent = 'Successfully saved participant baseline!';
         document.getElementById('p1Form').reset();
         findsInputs.forEach(({ el }) => el.classList.remove('field-error'));
+        nameInput.classList.remove('field-error');
+        targetYearSelect.classList.remove('field-error');
         lastVerifiedName = '';
         statusDiv.textContent = '⚠️ Name must be verified via Project-GC before saving.';
         statusDiv.className = 'status-unverified';
-        loadTargetYears();
+        loadTargetYears(); // Reload the dropdown options
 
+        // Return focus to the Geocacher Name input field for the next entry
         nameInput.focus();
       }
     });
 
     renderVersionFooter();
+    // Load the dropdown choices as soon as the page loads
     loadTargetYears();
   </script>
 </body>
