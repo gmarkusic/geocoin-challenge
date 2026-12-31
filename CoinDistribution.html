@@ -60,6 +60,31 @@
       box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
     }
 
+    .next-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #4ade80;
+      border-radius: 10px;
+      padding: 10px 16px;
+      margin-bottom: 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .next-banner.visible {
+      display: flex;
+    }
+
+    .next-banner.err {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #f87171;
+    }
+
     .selector-grid {
       display: grid;
       grid-template-columns: 1fr;
@@ -78,6 +103,41 @@
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: var(--text-muted);
+    }
+
+    .selector-options-row {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-label input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .remaining-note {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-weight: 600;
     }
 
     .input-with-clear {
@@ -144,7 +204,7 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 4px;
     }
 
     .person-header-bar h3 {
@@ -372,6 +432,11 @@
       color: #0f172a;
     }
 
+    .save-btn.next-btn {
+      background: #22c55e;
+      color: #0f172a;
+    }
+
     .save-btn:hover:not(:disabled) {
       opacity: 0.92;
     }
@@ -410,7 +475,9 @@
 
   <h2>Geocoin Challenge - Coin Distribution</h2>
   <div class="subtitle">Select an attempt year and participant to view goals and mark coins distributed</div>
-  <div class="version-subtitle" id="versionLabel">Version 1.2</div>
+  <div class="version-subtitle" id="versionLabel">Version 1.4</div>
+
+  <div class="next-banner" id="nextBanner" role="status" aria-live="polite"></div>
 
   <section class="panel">
     <div class="selector-grid">
@@ -448,6 +515,14 @@
         </select>
       </div>
     </div>
+
+    <div class="selector-options-row">
+      <label class="toggle-label" for="skipDistributedToggle">
+        <input type="checkbox" id="skipDistributedToggle" onchange="renderParticipantYears()">
+        <span>Skip already distributed when clicking Save &amp; Next</span>
+      </label>
+      <span class="remaining-note" id="remainingCountNote"></span>
+    </div>
   </section>
 
   <div id="detailContainer">
@@ -461,11 +536,13 @@
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = '1.2';
+    const APP_VERSION = '1.4';
     let allParticipants = [];
+    let filteredPeopleKeys = [];
     let selectedPersonKey = '';
     let selectedAttemptYear = String(new Date().getFullYear());
     let isSaving = false;
+    let bannerTimeoutId = null;
 
     function getCurrentAttemptYear() {
       return new Date().getFullYear();
@@ -476,6 +553,19 @@
       if (el) el.textContent = `Version ${APP_VERSION}`;
     }
 
+    function showNextBanner(text, isError = false) {
+      const banner = document.getElementById('nextBanner');
+      if (!banner) return;
+      banner.textContent = text;
+      banner.classList.toggle('err', isError);
+      banner.classList.add('visible');
+
+      if (bannerTimeoutId) clearTimeout(bannerTimeoutId);
+      bannerTimeoutId = setTimeout(() => {
+        banner.classList.remove('visible');
+      }, 4500);
+    }
+
     function normalizePersonKey(name) {
       return String(name || '').trim().toLowerCase();
     }
@@ -484,6 +574,31 @@
       const c = Number(current) || 0;
       const t = Number(target) || 0;
       return t > 0 && c >= t;
+    }
+
+    function isSkipDistributedEnabled() {
+      return Boolean(document.getElementById('skipDistributedToggle')?.checked);
+    }
+
+    function isPersonFullyDistributed(personKey) {
+      const entries = getAttemptScopedParticipants().filter(
+        p => normalizePersonKey(p.person_name) === personKey
+      );
+      return entries.length > 0 && entries.every(e => Boolean(e.coin_received));
+    }
+
+    function findNextPersonKey(fromKey) {
+      const startIdx = filteredPeopleKeys.indexOf(fromKey);
+      if (startIdx === -1) return null;
+
+      const skipDistributed = isSkipDistributedEnabled();
+      for (let i = startIdx + 1; i < filteredPeopleKeys.length; i++) {
+        const candidateKey = filteredPeopleKeys[i];
+        if (!skipDistributed || !isPersonFullyDistributed(candidateKey)) {
+          return candidateKey;
+        }
+      }
+      return null;
     }
 
     function syncAttemptYearOptions() {
@@ -576,6 +691,7 @@
 
     function refreshParticipantDropdown() {
       const selectEl = document.getElementById('participantSelect');
+      const remainingEl = document.getElementById('remainingCountNote');
       const query = document.getElementById('nameFilterInput').value.trim().toLowerCase();
       const scopedParticipants = getAttemptScopedParticipants();
 
@@ -598,6 +714,15 @@
       const people = Array.from(groupedByPerson.values()).sort((a, b) =>
         a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
       );
+
+      filteredPeopleKeys = people.map(person => person.key);
+
+      if (remainingEl) {
+        const remainingCount = people.filter(person => person.entries.some(e => !e.coin_received)).length;
+        remainingEl.textContent = people.length > 0
+          ? `${remainingCount} of ${people.length} participant(s) still awaiting coins`
+          : '';
+      }
 
       if (people.length === 0) {
         selectEl.innerHTML = `<option value="">No participants found</option>`;
@@ -631,6 +756,23 @@
       renderParticipantYears();
     }
 
+    function advanceToNextParticipant(currentName) {
+      const nextKey = findNextPersonKey(selectedPersonKey);
+      if (nextKey) {
+        selectedPersonKey = nextKey;
+        const selectEl = document.getElementById('participantSelect');
+        if (selectEl) selectEl.value = nextKey;
+        renderParticipantYears();
+        const nextEntry = allParticipants.find(p => normalizePersonKey(p.person_name) === nextKey);
+        showNextBanner(`Saved ${currentName} — moved to ${nextEntry ? nextEntry.person_name : 'next participant'}.`);
+      } else {
+        const msg = isSkipDistributedEnabled()
+          ? `Saved ${currentName} — no remaining undistributed participants after this one.`
+          : `Saved ${currentName} — you are at the last participant in this list.`;
+        showNextBanner(msg);
+      }
+    }
+
     function renderParticipantYears() {
       const container = document.getElementById('detailContainer');
 
@@ -652,9 +794,13 @@
       const personName = personEntries[0].person_name;
       const totalYears = personEntries.length;
       const distributedCount = personEntries.filter(e => e.coin_received).length;
+      const hasNext = findNextPersonKey(selectedPersonKey) !== null;
 
       const saveAllButtonHtml = totalYears > 1
-        ? `<button type="button" class="save-btn secondary" id="saveAllBtn" onclick="saveAllYearsForPerson()">Save All (${totalYears} Entries)</button>`
+        ? `
+          <button type="button" class="save-btn secondary" id="saveAllBtn" onclick="saveAllYearsForPerson(false)">Save All (${totalYears} Entries)</button>
+          <button type="button" class="save-btn next-btn" id="saveAllNextBtn" onclick="saveAllYearsForPerson(true)" ${hasNext ? '' : 'disabled'}>Save All &amp; Next &rarr;</button>
+        `
         : '';
 
       const headerHtml = `
@@ -751,9 +897,18 @@
                     type="button"
                     class="save-btn"
                     id="saveCoinBtn_${escapeHtml(entryIdStr)}"
-                    onclick="saveCoinStatus('${escapeHtml(entryIdStr)}')"
+                    onclick="saveCoinStatus('${escapeHtml(entryIdStr)}', false)"
                   >
                     Save ${escapeHtml(String(p.target_year))}
+                  </button>
+                  <button
+                    type="button"
+                    class="save-btn next-btn"
+                    id="saveNextCoinBtn_${escapeHtml(entryIdStr)}"
+                    onclick="saveCoinStatus('${escapeHtml(entryIdStr)}', true)"
+                    ${hasNext ? '' : 'disabled'}
+                  >
+                    Save &amp; Next &rarr;
                   </button>
                   <span class="status-msg" id="saveStatusMsg_${escapeHtml(entryIdStr)}"></span>
                 </div>
@@ -766,16 +921,18 @@
       container.innerHTML = headerHtml + yearCardsHtml;
     }
 
-    async function saveCoinStatus(entryId) {
+    async function saveCoinStatus(entryId, moveToNext = false) {
       if (isSaving || !entryId) return;
       isSaving = true;
 
       const checkbox = document.getElementById(`coinReceivedCheckbox_${entryId}`);
       const saveBtn = document.getElementById(`saveCoinBtn_${entryId}`);
+      const nextBtn = document.getElementById(`saveNextCoinBtn_${entryId}`);
       const msgEl = document.getElementById(`saveStatusMsg_${entryId}`);
       const checked = Boolean(checkbox && checkbox.checked);
 
       if (saveBtn) saveBtn.disabled = true;
+      if (nextBtn) nextBtn.disabled = true;
       if (msgEl) {
         msgEl.className = 'status-msg';
         msgEl.textContent = 'Saving...';
@@ -793,6 +950,7 @@
 
       isSaving = false;
       if (saveBtn) saveBtn.disabled = false;
+      if (nextBtn) nextBtn.disabled = false;
 
       if (error) {
         console.error('Error updating coin_received:', error);
@@ -800,8 +958,12 @@
           msgEl.className = 'status-msg err';
           msgEl.textContent = `Save failed: ${error.message}`;
         }
+        showNextBanner(`Save failed: ${error.message}`, true);
         return;
       }
+
+      const existing = allParticipants.find(item => String(item.id) === String(entryId));
+      const personName = existing ? existing.person_name : 'participant';
 
       allParticipants = allParticipants.map(item =>
         String(item.id) === String(entryId)
@@ -810,6 +972,12 @@
       );
 
       refreshParticipantDropdown();
+
+      if (moveToNext) {
+        advanceToNextParticipant(personName);
+        return;
+      }
+
       const updatedMsgEl = document.getElementById(`saveStatusMsg_${entryId}`);
       if (updatedMsgEl) {
         updatedMsgEl.className = 'status-msg ok';
@@ -817,15 +985,17 @@
       }
     }
 
-    async function saveAllYearsForPerson() {
+    async function saveAllYearsForPerson(moveToNext = false) {
       if (isSaving || !selectedPersonKey) return;
       const checkboxes = Array.from(document.querySelectorAll('input[type="checkbox"][data-entry-id]'));
       if (checkboxes.length === 0) return;
 
       isSaving = true;
       const bulkBtn = document.getElementById('saveAllBtn');
+      const bulkNextBtn = document.getElementById('saveAllNextBtn');
       const bulkMsg = document.getElementById('bulkStatusMsg');
       if (bulkBtn) bulkBtn.disabled = true;
+      if (bulkNextBtn) bulkNextBtn.disabled = true;
       if (bulkMsg) {
         bulkMsg.className = 'status-msg';
         bulkMsg.textContent = 'Saving all years...';
@@ -852,6 +1022,7 @@
 
       isSaving = false;
       if (bulkBtn) bulkBtn.disabled = false;
+      if (bulkNextBtn) bulkNextBtn.disabled = false;
 
       const failed = results.find(r => r.error);
       if (failed) {
@@ -860,8 +1031,12 @@
           bulkMsg.className = 'status-msg err';
           bulkMsg.textContent = `Save failed: ${failed.error.message}`;
         }
+        showNextBanner(`Save failed: ${failed.error.message}`, true);
         return;
       }
+
+      const currentEntry = allParticipants.find(item => normalizePersonKey(item.person_name) === selectedPersonKey);
+      const personName = currentEntry ? currentEntry.person_name : 'participant';
 
       const updateMap = new Map(updates.map(u => [String(u.entryId), u]));
       allParticipants = allParticipants.map(item => {
@@ -872,6 +1047,12 @@
       });
 
       refreshParticipantDropdown();
+
+      if (moveToNext) {
+        advanceToNextParticipant(personName);
+        return;
+      }
+
       const updatedBulkMsg = document.getElementById('bulkStatusMsg');
       if (updatedBulkMsg) {
         updatedBulkMsg.className = 'status-msg ok';
