@@ -11,8 +11,9 @@
     .card { background: #1e293b; padding: 25px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); border: 1px solid #334155; }
     .queue-info { text-align: center; font-size: 0.9rem; color: #94a3b8; margin-bottom: 16px; }
     label { display: block; font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 6px; }
-    input, select { width: 100%; padding: 10px 12px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #f8fafc; font-size: 1rem; box-sizing: border-box; }
+    input, select { width: 100%; padding: 10px 12px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #f8fafc; font-size: 1rem; box-sizing: border-box; color-scheme: dark; }
     input:focus, select:focus { outline: none; border-color: #38bdf8; }
+    select option { background: #0f172a; color: #f8fafc; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
     .category-box { background: #0f172a; padding: 15px; border-radius: 6px; border: 1px solid #334155; transition: border-color 0.2s, background-color 0.2s; }
     .category-box.completed { background: rgba(34, 197, 94, 0.1); border-color: #22c55e; }
@@ -44,8 +45,9 @@
       border-bottom: 1px solid #334155;
       flex-wrap: wrap;
     }
-    .search-bar input { flex: 1; min-width: 180px; font-size: 0.9rem; padding: 8px 12px; }
-    .search-bar select { flex: 1; min-width: 180px; font-size: 0.9rem; padding: 8px 12px; }
+    .search-bar input { flex: 1; min-width: 170px; font-size: 0.9rem; padding: 8px 12px; }
+    .search-bar select { flex: 1; min-width: 170px; font-size: 0.9rem; padding: 8px 12px; }
+    .search-bar select.attempt-select { flex: 0 0 210px; }
     .search-btn { background: #334155; color: #38bdf8; border: 1px solid #38bdf8; padding: 8px 14px; border-radius: 6px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: background 0.2s; width: auto; margin-top: 0; white-space: nowrap; }
     .search-btn:hover { background: #38bdf8; color: #0f172a; }
     .reset-search-btn { background: transparent; color: #94a3b8; border: 1px solid #475569; padding: 8px 12px; border-radius: 6px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: background 0.2s; width: auto; margin-top: 0; white-space: nowrap; display: none; }
@@ -91,8 +93,11 @@
   <div class="card">
     <div class="queue-info" id="queueInfo">Loading queue status...</div>
 
-    <!-- Search Participant by Name or Dropdown -->
+    <!-- Search Participant by Attempt Year, Name or Dropdown -->
     <div id="participantSearchBar" class="search-bar">
+      <select id="attemptYearSelect" class="attempt-select" aria-label="Attempt Year" onchange="handleAttemptYearChange()">
+        <option value="2026">Attempt Year: 2026</option>
+      </select>
       <input
         type="text"
         id="participantSearch"
@@ -124,7 +129,7 @@
       
       <div class="grid">
         <!-- Find Totals Section (Top) -->
-        <div class="section-divider">Find Totals & Activity</div>
+        <div class="section-divider">Find Totals &amp; Activity</div>
 
         <!-- Current Find Count -->
         <div class="category-box" id="boxCurrentFind">
@@ -186,7 +191,7 @@
         </div>
       </div>
 
-      <button onclick="saveAndNext()">Save & Next Participant ➡️</button>
+      <button onclick="saveAndNext()">Save &amp; Next Participant ➡️</button>
       <div id="statusMsg" class="status-msg"></div>
     </div>
 
@@ -195,14 +200,18 @@
     </div>
   </div>
 
-  <footer class="version-footer" id="versionFooter">Version 1.1</footer>
+  <footer class="version-footer" id="versionFooter">Version 1.2</footer>
 
   <script>
     const SUPABASE_URL = 'https://jnhchkwndzpsteisjsia.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = '1.1';
+    const APP_VERSION = '1.2';
+
+    function getCurrentAttemptYear() {
+      return new Date().getFullYear();
+    }
 
     function renderVersionFooter() {
       const el = document.getElementById('versionFooter');
@@ -213,6 +222,7 @@
     let pendingQueue = [];
     let currentParticipant = null;
     let isSearchMode = false;
+    let selectedAttemptYear = String(getCurrentAttemptYear());
     let attrIconById = new Map();
     let attrIconByName = new Map();
 
@@ -295,9 +305,68 @@
       return [sizeDone, dtDone, timingDone, attrDone].filter(Boolean).length;
     }
 
+    function syncAttemptYearOptions() {
+      const selectEl = document.getElementById('attemptYearSelect');
+      if (!selectEl) return;
+
+      const currentYr = String(getCurrentAttemptYear());
+      const yearSet = new Set([currentYr]);
+
+      allParticipantsCache.forEach(p => {
+        if (p.attempt_year != null && p.attempt_year !== '') {
+          yearSet.add(String(p.attempt_year));
+        }
+      });
+
+      const years = Array.from(yearSet).sort((a, b) => Number(b) - Number(a));
+      selectEl.innerHTML = [
+        ...years.map(yr => `<option value="${yr}">Attempt Year: ${yr}${yr === currentYr ? ' (Current)' : ''}</option>`),
+        `<option value="ALL">All Attempt Years</option>`
+      ].join('');
+
+      const validValues = new Set([...years, 'ALL']);
+      if (!validValues.has(selectedAttemptYear)) {
+        selectedAttemptYear = currentYr;
+      }
+      selectEl.value = selectedAttemptYear;
+    }
+
+    function getAttemptScopedParticipants() {
+      if (selectedAttemptYear === 'ALL') {
+        return allParticipantsCache;
+      }
+      return allParticipantsCache.filter(p => String(p.attempt_year) === selectedAttemptYear);
+    }
+
+    function rebuildPendingQueue() {
+      const todayStr = new Date().toISOString().split('T')[0];
+      const scoped = getAttemptScopedParticipants();
+
+      pendingQueue = scoped.filter(p => {
+        const lastUpdatedDate = p.updated_at ? p.updated_at.split('T')[0] : null;
+        const needsUpdateToday = lastUpdatedDate !== todayStr;
+        const challengeCompleted = countCompletedGoals(p) >= 3;
+        return needsUpdateToday && !challengeCompleted;
+      });
+    }
+
+    function handleAttemptYearChange() {
+      const selectEl = document.getElementById('attemptYearSelect');
+      selectedAttemptYear = selectEl ? selectEl.value : String(getCurrentAttemptYear());
+
+      // Clear search selection and rebuild scoped list/queue
+      isSearchMode = false;
+      document.getElementById('participantSearch').value = '';
+      document.getElementById('participantSelect').value = '';
+      document.getElementById('resetSearchBtn').style.display = 'none';
+
+      filterParticipantDropdown();
+      rebuildPendingQueue();
+      updateQueueDisplay();
+    }
+
     async function loadQueue() {
       await loadAttributeIcons();
-      const todayStr = new Date().toISOString().split('T')[0];
 
       const { data, error } = await db
         .from('v_live_scoreboard')
@@ -311,17 +380,9 @@
       }
 
       allParticipantsCache = data || [];
+      syncAttemptYearOptions();
       filterParticipantDropdown();
-
-      pendingQueue = allParticipantsCache.filter(p => {
-        const lastUpdatedDate = p.updated_at ? p.updated_at.split('T')[0] : null;
-        const needsUpdateToday = lastUpdatedDate !== todayStr;
-
-        // Exclude anyone who has already completed 3 or more of their 4 goals
-        const challengeCompleted = countCompletedGoals(p) >= 3;
-
-        return needsUpdateToday && !challengeCompleted;
-      });
+      rebuildPendingQueue();
 
       if (!isSearchMode) {
         updateQueueDisplay();
@@ -332,10 +393,11 @@
       const query = document.getElementById('participantSearch').value.trim().toLowerCase();
       const select = document.getElementById('participantSelect');
       const previousVal = select.value;
+      const scoped = getAttemptScopedParticipants();
 
       const filtered = query
-        ? allParticipantsCache.filter(p => (p.person_name || '').toLowerCase().includes(query))
-        : allParticipantsCache;
+        ? scoped.filter(p => (p.person_name || '').toLowerCase().includes(query))
+        : scoped;
 
       select.innerHTML = '<option value="">-- Jump to participant (' + filtered.length + ') --</option>';
 
@@ -360,15 +422,16 @@
       const entryForm = document.getElementById('entryForm');
       const emptyMsg = document.getElementById('emptyQueueMsg');
       const resetBtn = document.getElementById('resetSearchBtn');
+      const scoped = getAttemptScopedParticipants();
 
       let match = null;
 
       if (select.value) {
-        match = allParticipantsCache.find(p => String(p.id) === String(select.value));
+        match = scoped.find(p => String(p.id) === String(select.value));
       } else if (query) {
         match =
-          allParticipantsCache.find(p => (p.person_name || '').toLowerCase() === query) ||
-          allParticipantsCache.find(p => (p.person_name || '').toLowerCase().includes(query));
+          scoped.find(p => (p.person_name || '').toLowerCase() === query) ||
+          scoped.find(p => (p.person_name || '').toLowerCase().includes(query));
       }
 
       if (!match) {
@@ -381,7 +444,7 @@
       resetBtn.style.display = 'inline-block';
       emptyMsg.style.display = 'none';
       entryForm.style.display = 'block';
-      queueInfo.textContent = `Viewing participant: ${match.person_name}`;
+      queueInfo.textContent = `Viewing participant: ${match.person_name} (Attempt ${match.attempt_year})`;
 
       currentParticipant = match;
       populateForm(currentParticipant);
@@ -404,9 +467,10 @@
       const queueInfo = document.getElementById('queueInfo');
       const entryForm = document.getElementById('entryForm');
       const emptyMsg = document.getElementById('emptyQueueMsg');
+      const yearLabel = selectedAttemptYear === 'ALL' ? 'all attempt years' : `attempt year ${selectedAttemptYear}`;
 
       if (pendingQueue.length === 0) {
-        queueInfo.textContent = 'Queue Status: All caught up for today!';
+        queueInfo.textContent = `Queue Status (${yearLabel}): All caught up for today!`;
         entryForm.style.display = 'none';
         emptyMsg.style.display = 'block';
         currentParticipant = null;
@@ -416,19 +480,18 @@
 
       emptyMsg.style.display = 'none';
       entryForm.style.display = 'block';
-      queueInfo.textContent = `Pending updates for today: ${pendingQueue.length} participant(s) remaining`;
+      queueInfo.textContent = `Pending updates for today (${yearLabel}): ${pendingQueue.length} participant(s) remaining`;
 
       currentParticipant = pendingQueue[0];
       populateForm(currentParticipant);
 
-      // Focus the Current Find Count input field first
       const findInput = document.getElementById('countCurrentFind');
       findInput.focus();
       findInput.select();
     }
 
     function populateForm(p) {
-      document.getElementById('participantTitle').textContent = `${p.person_name} (${p.target_year})`;
+      document.getElementById('participantTitle').textContent = `${p.person_name} (${p.target_year}) • Attempt ${p.attempt_year ?? ''}`;
       document.getElementById('statusMsg').textContent = '';
 
       // Find Totals
