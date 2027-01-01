@@ -256,14 +256,14 @@
     </div>
   </div>
 
-  <footer class="version-footer" id="versionFooter">Version 1.2</footer>
+  <footer class="version-footer" id="versionFooter">Version 1.3</footer>
 
   <script>
     const SUPABASE_URL = 'https://jnhchkwndzpsteisjsia.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = '1.2';
+    const APP_VERSION = '1.3';
     let lastVerifiedName = '';
     let loadedEntries = [];
 
@@ -323,6 +323,17 @@
         : '';
       const attemptText = match?.attempt_year ? ` (from ${match.attempt_year} attempt)` : '';
       return `⛔ Entry blocked: ${personName} has already received the ${targetYear} coin${dateText}${attemptText}.`;
+    }
+
+    function formatUniqueConstraintMessage(error, attemptYear) {
+      const detail = `${error?.message || ''} ${error?.details || ''}`;
+      if (detail.includes('unique_cacher_per_year') && !detail.includes('attempt')) {
+        return `⚠️ Database constraint "unique_cacher_per_year" only allows one row per geocacher and target year across all years. Update the constraint in Supabase to include attempt_year so retries are allowed.`;
+      }
+      if (detail.includes('unique_cacher_target_attempt')) {
+        return `⚠️ This participant already has an entry registered for that target year in attempt year ${attemptYear}.`;
+      }
+      return `⚠️ Duplicate entry blocked by database constraint (${error?.code || '23505'}): ${error?.message || 'unique constraint violation'}.`;
     }
 
     findsInputs.forEach(({ el }) => {
@@ -512,8 +523,9 @@
       saveBtn.disabled = false;
 
       if (error) {
+        const existingRow = loadedEntries.find(item => String(item.id) === String(id));
         if (error.code === '23505' || error.message.includes('unique_cacher_per_year') || error.message.includes('unique_cacher_target_attempt')) {
-          editMessage.textContent = 'This participant already has an entry for that target year and attempt year.';
+          editMessage.textContent = formatUniqueConstraintMessage(error, existingRow?.attempt_year ?? getCurrentAttemptYear());
         } else {
           editMessage.textContent = 'Error saving changes: ' + error.message;
         }
@@ -651,11 +663,13 @@
         msg.textContent = formatAlreadyReceivedMessage(currentName, targetYear, receivedMatch);
         return;
       }
-      
+
+      const attemptYear = getCurrentAttemptYear();
       const { error } = await db.from('challenge_entries').insert([{
         person_name: currentName,
         target_year: targetYear,
-        attempt_year: getCurrentAttemptYear(),
+        attempt_year: attemptYear,
+        coin_received: false,
         finds_recent_1: parseInt(findsInputs[0].el.value, 10),
         finds_recent_2: parseInt(findsInputs[1].el.value, 10),
         finds_recent_3: parseInt(findsInputs[2].el.value, 10)
@@ -666,7 +680,7 @@
       if (error) {
         msg.style.color = '#ef4444';
         if (error.code === '23505' || error.message.includes('unique_cacher_per_year') || error.message.includes('unique_cacher_target_attempt')) {
-          msg.textContent = '⚠️ This participant already has an entry registered for that target year and attempt year!';
+          msg.textContent = formatUniqueConstraintMessage(error, attemptYear);
         } else {
           msg.textContent = 'Error: ' + error.message;
         }
