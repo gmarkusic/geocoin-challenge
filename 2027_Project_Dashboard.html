@@ -192,14 +192,14 @@
     <div class="no-data">Loading progress dashboard...</div>
   </div>
 
-  <footer class="version-footer" id="versionFooter">Version 1.3</footer>
+  <footer class="version-footer" id="versionFooter">Version 1.7</footer>
 
   <script>
     const SUPABASE_URL = 'https://jnhchkwndzpsteisjsia.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpuaGNoa3duZHpwc3RlaXNqc2lhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0ODEwOTksImV4cCI6MjEwOTA1NzA5OX0.wQYC256oD0JYEQXsTCWvr8q_8TBcO0EYvcGDMLlFaJc';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_VERSION = '1.3';
+    const APP_VERSION = '1.7';
     let cachedParticipants = [];
     let cachedCoinInventory = [];
     let currentFilter = 'all';
@@ -227,15 +227,85 @@
       }
     }
 
-    function populateGoalDropdowns(participants) {
-      const configs = [
-        { selectId: 'filterSize', field: 'size_name', allLabel: 'All Size/Type Goals' },
-        { selectId: 'filterDT', field: 'dt_name', allLabel: 'All D/T Goals' },
-        { selectId: 'filterTiming', field: 'timing_name', allLabel: 'All Timing Goals' },
-        { selectId: 'filterAttr', field: 'attr_name', allLabel: 'All Attribute Goals' }
+    function parseDifficultyPrefix(label) {
+      const raw = String(label || '').trim();
+      if (!raw) return null;
+
+      const slashMatch = raw.match(/(\d+(?:\.\d+)?)\s*\//);
+      if (slashMatch) return Number(slashMatch[1]);
+
+      const leadingMatch = raw.match(/^(\d+(?:\.\d+)?)/);
+      if (leadingMatch) return Number(leadingMatch[1]);
+
+      return null;
+    }
+
+    function compareDTGoals(a, b) {
+      const aDiff = parseDifficultyPrefix(a);
+      const bDiff = parseDifficultyPrefix(b);
+
+      if (aDiff !== null && bDiff !== null && aDiff !== bDiff) {
+        return aDiff - bDiff;
+      }
+      if (aDiff !== null && bDiff === null) return -1;
+      if (aDiff === null && bDiff !== null) return 1;
+
+      return compareDefaultGoals(a, b);
+    }
+
+    function getDayOfWeekRank(label) {
+      const s = String(label || '').trim().toLowerCase();
+      if (/\b(sunday|sun)\b/.test(s)) return 0;
+      if (/\b(monday|mon)\b/.test(s)) return 1;
+      if (/\b(tuesday|tues|tue)\b/.test(s)) return 2;
+      if (/\b(wednesday|wed)\b/.test(s)) return 3;
+      if (/\b(thursday|thurs|thur|thu)\b/.test(s)) return 4;
+      if (/\b(friday|fri)\b/.test(s)) return 5;
+      if (/\b(saturday|sat)\b/.test(s)) return 6;
+      return -1;
+    }
+
+    function getTimingRank(label) {
+      const s = String(label || '').trim().toLowerCase();
+      if (!s) return 999;
+
+      const dayRank = getDayOfWeekRank(s);
+      if (dayRank !== -1) return 10 + dayRank;
+      if (/\b(day|weekday|weekend)\b/.test(s)) return 17;
+
+      const orderRules = [
+        [/\b(week|weekly)\b/, 20],
+        [/\b(month|monthly|january|february|march|april|may|june|july|august|september|october|november|december)\b/, 30],
+        [/\b(quarter|quarterly|q1|q2|q3|q4)\b/, 40],
+        [/\b(season|seasonal|spring|summer|fall|autumn|winter)\b/, 50],
+        [/\b(year|yearly|annual)\b/, 60]
       ];
 
-      configs.forEach(({ selectId, field, allLabel }) => {
+      for (const [pattern, rank] of orderRules) {
+        if (pattern.test(s)) return rank;
+      }
+      return 100;
+    }
+
+    function compareTimingGoals(a, b) {
+      const rankDiff = getTimingRank(a) - getTimingRank(b);
+      if (rankDiff !== 0) return rankDiff;
+      return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+    }
+
+    function compareDefaultGoals(a, b) {
+      return String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
+    }
+
+    function populateGoalDropdowns(participants) {
+      const configs = [
+        { selectId: 'filterSize', field: 'size_name', allLabel: 'All Size/Type Goals', comparator: compareDefaultGoals },
+        { selectId: 'filterDT', field: 'dt_name', allLabel: 'All D/T Goals', comparator: compareDTGoals },
+        { selectId: 'filterTiming', field: 'timing_name', allLabel: 'All Timing Goals', comparator: compareTimingGoals },
+        { selectId: 'filterAttr', field: 'attr_name', allLabel: 'All Attribute Goals', comparator: compareDefaultGoals }
+      ];
+
+      configs.forEach(({ selectId, field, allLabel, comparator }) => {
         const selectEl = document.getElementById(selectId);
         if (!selectEl) return;
 
@@ -246,7 +316,7 @@
               .map(p => String(p[field] || '').trim())
               .filter(Boolean)
           )
-        ).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+        ).sort(comparator);
 
         selectEl.innerHTML = [
           `<option value="">${escapeHtml(allLabel)}</option>`,
@@ -521,7 +591,7 @@
               <span class="badge ${p.is_complete ? 'complete' : 'pending'}">${p.is_complete ? `✓ Complete (${p.goals_completed_count}/4)` : `${p.goals_completed_count}/4 Goals`}</span>
             </div>
             <div class="header-top">
-              <span class="meta-info">(${p.target_year}) &bull; Attempt ${escapeHtml(String(p.attempt_year ?? ''))} &bull; Mult: ${p.is_red_ball ? '10x (Red Ball)' : p.effective_multiplier + 'x'}</span>
+              <span class="meta-info">(${p.target_year}) &bull; Attempt ${escapeHtml(String(p.attempt_year ?? ''))} &bull; Difficulty Level: ${p.is_red_ball ? '10x (Red Ball)' : p.effective_multiplier}</span>
               <span class="meta-info">${lastUpdatedText}</span>
             </div>
           </div>
